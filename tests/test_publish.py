@@ -11,6 +11,11 @@ import publish_assets
 from image_info import image_size
 
 INVITATION = generator.load_invitation()
+DIRECTIONS = INVITATION.directions
+# The same conditions write_publish_bundle checks before it builds anything.
+PUBLISHABLE = INVITATION.status == "confirmed" and DIRECTIONS is not None and bool(
+    DIRECTIONS.tmap_place_url or DIRECTIONS.tmap_route_url
+)
 
 
 def build_bundle(add_cleanup):
@@ -24,8 +29,14 @@ def build_bundle(add_cleanup):
     return bundle, output.getvalue()
 
 
-@unittest.skipUnless(INVITATION.status == "confirmed", "invitation is not confirmed")
+def shuttle_copy(bundle):
+    return bundle / "assets" / f"shuttle-stop{INVITATION.shuttle_photo.suffix.lower()}"
+
+
+@unittest.skipUnless(PUBLISHABLE, "invitation.json is not ready to publish (draft, or no map or T map link)")
 class PublishBundle(unittest.TestCase):
+    """The bundle built from the repository's invitation.json; optional parts are checked only when present."""
+
     @classmethod
     def setUpClass(cls):
         cls.bundle, cls.output = build_bundle(cls.addClassCleanup)
@@ -36,11 +47,18 @@ class PublishBundle(unittest.TestCase):
         self.assertFalse((self.bundle / "styles.css").exists())
         self.assertNotRegex(self.page, r'<link rel="stylesheet" href="\./styles\.css">')
 
-    def test_bundle_has_share_photo_and_favicon(self):
-        self.assertEqual((self.bundle / "assets/share.jpg").read_bytes(), INVITATION.share_photo.read_bytes())
+    def test_bundle_has_the_favicon(self):
         self.assertEqual((self.bundle / "assets/favicon.svg").read_bytes(),
                          (ROOT / "assets/favicon.svg").read_bytes())
-        self.assertRegex(self.page, r'<meta property="og:image" content="[^"]*/assets/share\.jpg">')
+
+    def test_bundle_has_the_share_photo_or_the_cover(self):
+        if INVITATION.share_photo is None:
+            suffix = INVITATION.cover_photo.suffix.lower()
+            self.assertRegex(self.page, rf'<meta property="og:image" content="[^"]*/assets/cover{re.escape(suffix)}">')
+            return
+        suffix = INVITATION.share_photo.suffix.lower()
+        self.assertEqual((self.bundle / f"assets/share{suffix}").read_bytes(), INVITATION.share_photo.read_bytes())
+        self.assertRegex(self.page, rf'<meta property="og:image" content="[^"]*/assets/share{re.escape(suffix)}">')
 
     def test_bundle_has_a_calendar_file(self):
         text = (self.bundle / "wedding.ics").read_text(encoding="utf-8").replace("\r\n ", "")
@@ -64,10 +82,15 @@ class PublishBundle(unittest.TestCase):
 
     @unittest.skipUnless(publish_assets.can_resize(), "Pillow not installed")
     def test_thumbnails_written_and_referenced(self):
-        thumbnail = self.bundle / "assets/gallery/001-320.webp"
+        wide = [(number, photo) for number, photo in enumerate(INVITATION.gallery_photos, start=1)
+                if image_size(photo.path)[0] > 320]
+        if not wide:
+            self.skipTest("invitation has no gallery photo wider than 320 pixels")
+        number, _ = wide[0]
+        thumbnail = self.bundle / f"assets/gallery/{number:03d}-320.webp"
         self.assertTrue(thumbnail.is_file())
         srcsets = re.findall(r'srcset="([^"]+)"', self.page)
-        self.assertTrue(any("./assets/gallery/001-320.webp 320w" in srcset for srcset in srcsets))
+        self.assertTrue(any(f"./assets/gallery/{number:03d}-320.webp 320w" in srcset for srcset in srcsets))
         self.assertEqual(image_size(thumbnail)[0], 320)
 
     @unittest.skipUnless(publish_assets.can_subset(), "fontTools not installed")
@@ -100,8 +123,10 @@ class PublishBundle(unittest.TestCase):
             self.skipTest("invitation has no shuttle_photo")
         photo = self.bundle / "assets/shuttle-stop.webp"
         width, height = image_size(photo)
-        self.assertLessEqual(width, 1200)
-        self.assertLess(photo.stat().st_size, 0.4 * INVITATION.shuttle_photo.stat().st_size)
+        source_width = image_size(INVITATION.shuttle_photo)[0]
+        self.assertEqual(width, min(source_width, publish_assets.SHUTTLE_PHOTO_WIDTH))
+        if source_width > publish_assets.SHUTTLE_PHOTO_WIDTH:
+            self.assertLess(photo.stat().st_size, 0.4 * INVITATION.shuttle_photo.stat().st_size)
         self.assertIn(f'src="./assets/shuttle-stop.webp" alt="셔틀 탑승 장소" width="{width}" height="{height}"', self.page)
 
     def test_bundle_without_optimizers(self):
@@ -117,25 +142,44 @@ class PublishBundle(unittest.TestCase):
                 self.assertEqual((bundle / generator.FONT_ASSETS / font).read_bytes(),
                                  (ROOT / generator.FONT_ASSETS / font).read_bytes())
         if INVITATION.shuttle_photo is not None:
-            copy = bundle / "assets" / f"shuttle-stop{INVITATION.shuttle_photo.suffix.lower()}"
-            self.assertEqual(copy.read_bytes(), INVITATION.shuttle_photo.read_bytes())
+            self.assertEqual(shuttle_copy(bundle).read_bytes(), INVITATION.shuttle_photo.read_bytes())
             self.assertFalse((bundle / "assets/shuttle-stop.webp").exists())
-        self.assertIn("사진 최적화 건너뜀 — Pillow가 없어 원본 사진을 그대로 넣었습니다.", output)
-        self.assertIn("폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다.", output)
+        photo_notices = output.count("사진 최적화 건너뜀 — Pillow가 없어 원본 사진을 그대로 넣었습니다.")
+        self.assertEqual(photo_notices, 1 if INVITATION.gallery_photos or INVITATION.shuttle_photo else 0)
+        self.assertEqual(output.count("폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다."), 1)
 
     def test_optimizer_failure_falls_back(self):
         with mock.patch.object(publish_assets, "can_resize", return_value=True), \
                 mock.patch.object(publish_assets, "can_subset", return_value=False), \
                 mock.patch.object(publish_assets, "write_thumbnails", side_effect=OSError("broken")), \
-                mock.patch.object(publish_assets, "write_resized", side_effect=OSError("broken"), create=True):
+                mock.patch.object(publish_assets, "write_resized", side_effect=OSError("broken")):
             bundle, output = build_bundle(self.addCleanup)
         page = (bundle / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("srcset", page)
         if INVITATION.shuttle_photo is not None:
-            copy = bundle / "assets" / f"shuttle-stop{INVITATION.shuttle_photo.suffix.lower()}"
-            self.assertEqual(copy.read_bytes(), INVITATION.shuttle_photo.read_bytes())
+            self.assertEqual(shuttle_copy(bundle).read_bytes(), INVITATION.shuttle_photo.read_bytes())
             self.assertFalse((bundle / "assets/shuttle-stop.webp").exists())
-        self.assertEqual(output.count("사진 최적화 건너뜀 — 썸네일을 만들지 못해 원본 사진을 그대로 넣었습니다. (broken)"), 1)
+        expected = 1 if INVITATION.gallery_photos or INVITATION.shuttle_photo else 0
+        self.assertEqual(output.count("사진 최적화 건너뜀 — 썸네일을 만들지 못해 원본 사진을 그대로 넣었습니다. (broken)"),
+                         expected)
+
+    def test_font_failure_falls_back_to_the_whole_font(self):
+        def half_written(source, destination, text):
+            destination.write_bytes(b"partial subset")
+            raise ValueError("broken font")
+
+        with mock.patch.object(publish_assets, "can_resize", return_value=False), \
+                mock.patch.object(publish_assets, "can_subset", return_value=True), \
+                mock.patch.object(publish_assets, "subset_font", side_effect=half_written) as subset:
+            bundle, output = build_bundle(self.addCleanup)
+        woff2 = [font for font in generator.INVITATION_FONTS if font.endswith(".woff2")]
+        self.assertEqual(subset.call_count, len(woff2))
+        for font in generator.INVITATION_FONTS:
+            with self.subTest(font):
+                self.assertEqual((bundle / generator.FONT_ASSETS / font).read_bytes(),
+                                 (ROOT / generator.FONT_ASSETS / font).read_bytes())
+        self.assertEqual(output.count("폰트 최적화 건너뜀 — 서브셋을 만들지 못해 전체 폰트를 그대로 넣었습니다. (broken font)"), 1)
+        self.assertNotIn("fontTools와 brotli가 없어", output)
 
 
 if __name__ == "__main__":

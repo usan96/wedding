@@ -34,6 +34,11 @@ class CalendarEvent(unittest.TestCase):
     def test_long_values_are_folded_and_unfold_back(self):
         text = calendar_file("가" * 60, "L", "D", "https://example.com/", START, END, "u@example.com")
         self.assertIn("SUMMARY:" + "가" * 60, text.replace("\r\n ", ""))
+        folded = [line for line in text.split("\r\n") if line.startswith(" ")]
+        self.assertGreaterEqual(len(folded), 2)
+        for line in text.split("\r\n"):
+            with self.subTest(line=line[:12]):
+                self.assertLessEqual(len(line.encode("utf-8")), 75)
 
     def test_google_link(self):
         url = google_calendar_url("예시 신랑 ♥ 예시 신부 결혼식", "예시 웨딩홀, 예시 주소",
