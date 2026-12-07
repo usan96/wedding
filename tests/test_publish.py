@@ -60,11 +60,11 @@ class PublishBundle(unittest.TestCase):
 
     @unittest.skipUnless(publish_assets.can_resize(), "Pillow not installed")
     def test_thumbnails_written_and_referenced(self):
-        thumbnail = self.bundle / "assets/gallery/001-400.webp"
+        thumbnail = self.bundle / "assets/gallery/001-320.webp"
         self.assertTrue(thumbnail.is_file())
         srcsets = re.findall(r'srcset="([^"]+)"', self.page)
-        self.assertTrue(any("./assets/gallery/001-400.webp 400w" in srcset for srcset in srcsets))
-        self.assertEqual(image_size(thumbnail)[0], 400)
+        self.assertTrue(any("./assets/gallery/001-320.webp 320w" in srcset for srcset in srcsets))
+        self.assertEqual(image_size(thumbnail)[0], 320)
 
     @unittest.skipUnless(publish_assets.can_subset(), "fontTools not installed")
     def test_fonts_are_subset_and_cover_the_page(self):
@@ -89,8 +89,8 @@ class PublishBundle(unittest.TestCase):
                 mock.patch.object(publish_assets, "can_subset", return_value=False):
             bundle, output = build_bundle(self.addCleanup)
         page = (bundle / "index.html").read_text(encoding="utf-8")
-        self.assertNotIn("-400.webp", page)
-        self.assertEqual(list((bundle / "assets/gallery").glob("*-400.webp")), [])
+        self.assertNotIn("-320.webp", page)
+        self.assertEqual(list((bundle / "assets/gallery").glob("*-320.webp")), [])
         self.assertNotIn("srcset", page)
         for font in generator.INVITATION_FONTS:
             with self.subTest(font):

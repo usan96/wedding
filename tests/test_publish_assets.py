@@ -22,10 +22,22 @@ class PublishAssets(unittest.TestCase):
         exif[0x0112] = 6
         Image.new("RGB", (1500, 1000), (120, 140, 160)).save(source, exif=exif)
         made = publish_assets.write_thumbnails(source, self.folder, "001")
-        self.assertEqual([width for _, width in made], [400, 640, 960])
+        self.assertEqual([width for _, width in made], [320, 480, 720, 960])
         for path, width in made:
             self.assertEqual(path, self.folder / f"001-{width}.webp")
             self.assertEqual(image_size(path), (width, round(width * 1.5)))
+
+    def test_thumbnails_keep_the_colour_profile(self):
+        from PIL import Image, ImageCms
+
+        source = self.folder / "profiled.jpg"
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        Image.new("RGB", (1200, 1600), (120, 140, 160)).save(source, icc_profile=profile)
+        made = publish_assets.write_thumbnails(source, self.folder, "001")
+        self.assertTrue(made)
+        for path, _ in made:
+            with self.subTest(path.name), Image.open(path) as thumbnail:
+                self.assertTrue(thumbnail.info.get("icc_profile"))
 
     def test_small_source_gets_no_thumbnail(self):
         self.assertEqual(publish_assets.write_thumbnails(FIXTURES / "portrait.jpg", self.folder, "x"), [])

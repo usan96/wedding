@@ -24,15 +24,36 @@ if (
 
 const gallery = document.querySelector(".gallery");
 const galleryDialog = gallery?.querySelector(".gallery-dialog");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+// Thumbnails fade in over their average colour. Only script hides a photo, and only until it loads or fails.
+if (gallery && !reduceMotion.matches) {
+  for (const thumbnail of gallery.querySelectorAll(".gallery-photo img")) {
+    if (thumbnail.complete) continue;
+    const settle = () => thumbnail.classList.remove("is-waiting");
+    thumbnail.addEventListener("load", settle, { once: true });
+    thumbnail.addEventListener("error", settle, { once: true });
+    thumbnail.classList.add("is-waiting");
+  }
+}
 
 if (typeof galleryDialog?.showModal === "function") {
   const photos = [...gallery.querySelectorAll(".gallery-photo")];
+  const stage = galleryDialog.querySelector(".gallery-stage");
   const fullPhoto = galleryDialog.querySelector(".gallery-full-photo");
   const message = galleryDialog.querySelector(".gallery-message");
   const position = galleryDialog.querySelector(".gallery-position");
   const controls = galleryDialog.querySelector(".gallery-controls");
+  const canStep = photos.length > 1;
+  const settleMs = 200;
+  const settleEase = "cubic-bezier(0.22, 0.61, 0.36, 1)";
+  const preloaded = new Map();
   let currentPhoto = 0;
   let opener;
+  let drag;
+  let motion = 0;
+  let pending;
+  let suppressClick = false;
 
   function updatePhotoState() {
     if (!fullPhoto.complete) {
@@ -46,6 +67,55 @@ if (typeof galleryDialog?.showModal === "function") {
     message.textContent = loaded ? "" : "사진을 불러오지 못했어요.";
   }
 
+  function preloadNeighbours() {
+    if (!canStep || !galleryDialog.open) return;
+    for (const step of [1, -1]) {
+      const href = photos[(currentPhoto + step + photos.length) % photos.length].href;
+      if (preloaded.has(href)) continue;
+      const image = new Image();
+      image.decoding = "async";
+      image.src = href;
+      preloaded.set(href, image);
+    }
+  }
+
+  // Moves the photo; with a duration it eases there, without one it follows the finger exactly.
+  function place(x, y, opacity, duration = 0) {
+    const ms = reduceMotion.matches ? 0 : duration;
+    fullPhoto.style.transition = ms ? `transform ${ms}ms ${settleEase}, opacity ${ms}ms ${settleEase}` : "none";
+    fullPhoto.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : "";
+    fullPhoto.style.opacity = opacity === 1 ? "" : String(opacity);
+    return ms;
+  }
+
+  // Runs `action` once the release animation ends, unless something newer has moved the photo since.
+  function later(ms, action) {
+    const token = ++motion;
+    if (!ms) {
+      action();
+      return;
+    }
+    pending = action;
+    window.setTimeout(() => {
+      if (token !== motion) return;
+      pending = undefined;
+      action();
+    }, ms);
+  }
+
+  // A new press or step finishes the animation in progress at once instead of dropping it.
+  function finishMotion() {
+    const action = pending;
+    pending = undefined;
+    motion += 1;
+    action?.();
+  }
+
+  function cancelMotion() {
+    pending = undefined;
+    motion += 1;
+  }
+
   function showPhoto(index) {
     currentPhoto = (index + photos.length) % photos.length;
     const photo = photos[currentPhoto];
@@ -54,9 +124,26 @@ if (typeof galleryDialog?.showModal === "function") {
     fullPhoto.src = photo.href;
     updatePhotoState();
     position.textContent = `${currentPhoto + 1} / ${photos.length}`;
+    preloadNeighbours();
   }
 
-  fullPhoto.addEventListener("load", updatePhotoState);
+  // The next photo slides in a little from the side it comes from.
+  function stepTo(step) {
+    finishMotion();
+    showPhoto(currentPhoto + step);
+    if (reduceMotion.matches) {
+      place(0, 0, 1);
+      return;
+    }
+    place(step * 48, 0, 0);
+    void fullPhoto.offsetWidth;
+    place(0, 0, 1, settleMs);
+  }
+
+  fullPhoto.addEventListener("load", () => {
+    updatePhotoState();
+    preloadNeighbours();
+  });
   fullPhoto.addEventListener("error", updatePhotoState);
 
   for (const [index, photo] of photos.entries()) {
@@ -64,25 +151,90 @@ if (typeof galleryDialog?.showModal === "function") {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       opener = photo;
-      showPhoto(index);
+      cancelMotion();
+      place(0, 0, 1);
       galleryDialog.showModal();
+      showPhoto(index);
     });
   }
 
-  controls.hidden = photos.length === 1;
+  controls.hidden = !canStep;
   for (const button of controls.querySelectorAll("button")) {
-    button.addEventListener("click", () => showPhoto(currentPhoto + Number(button.dataset.galleryStep)));
+    button.addEventListener("click", () => stepTo(Number(button.dataset.galleryStep)));
+  }
+
+  // Drag: sideways to step, downwards to close; anything shorter springs back.
+  if (canStep) {
+    stage.addEventListener("pointerdown", (event) => {
+      if (drag || !event.isPrimary || event.button !== 0) return;
+      finishMotion();
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, axis: "" };
+      stage.setPointerCapture(event.pointerId);
+    });
+
+    stage.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== drag?.id) return;
+      drag.dx = event.clientX - drag.x;
+      drag.dy = event.clientY - drag.y;
+      if (!drag.axis) {
+        if (Math.hypot(drag.dx, drag.dy) < 8) return;
+        drag.axis = Math.abs(drag.dx) > Math.abs(drag.dy) ? "x" : "y";
+      }
+      if (drag.axis === "x") place(drag.dx, 0, 1);
+      else {
+        const y = drag.dy > 0 ? drag.dy : drag.dy / 4;
+        place(0, y, Math.max(0.35, 1 - Math.max(0, drag.dy) / 400));
+      }
+    });
+
+    const release = (event) => {
+      if (event.pointerId !== drag?.id) return;
+      // The release point is the final word on how far the photo travelled.
+      const dx = event.type === "pointerup" ? event.clientX - drag.x : drag.dx;
+      const dy = event.type === "pointerup" ? event.clientY - drag.y : drag.dy;
+      const { axis } = drag;
+      drag = undefined;
+      if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+      if (!axis) return;
+      suppressClick = true;
+      if (event.type === "pointerup" && axis === "x" && Math.abs(dx) > 50) {
+        const step = dx < 0 ? 1 : -1;
+        const width = stage.clientWidth;
+        later(place(-step * width * 0.6, 0, 0, settleMs), () => stepTo(step));
+      } else if (event.type === "pointerup" && axis === "y" && dy > 90) {
+        later(place(0, dy + 120, 0, settleMs - 20), () => galleryDialog.close());
+      } else {
+        place(0, 0, 1, settleMs);
+      }
+    };
+    stage.addEventListener("pointerup", release);
+    stage.addEventListener("pointercancel", release);
   }
 
   galleryDialog.querySelector(".gallery-close").addEventListener("click", () => galleryDialog.close());
-  galleryDialog.addEventListener("close", () => opener?.focus({ preventScroll: true }));
+  galleryDialog.addEventListener("close", () => {
+    cancelMotion();
+    drag = undefined;
+    place(0, 0, 1);
+    opener?.focus({ preventScroll: true });
+  });
+  // A drag ends without a click on touch screens, so every new press starts with clicks allowed.
+  galleryDialog.addEventListener("pointerdown", () => {
+    suppressClick = false;
+  }, true);
+  // The dialog fills the screen, so its empty space around the photo acts as the backdrop.
   galleryDialog.addEventListener("click", (event) => {
-    if (event.target === galleryDialog) galleryDialog.close();
+    if (suppressClick) {
+      suppressClick = false;
+      return;
+    }
+    if (event.target === fullPhoto || event.target.closest("button")) return;
+    galleryDialog.close();
   });
   galleryDialog.addEventListener("keydown", (event) => {
-    if (photos.length === 1 || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (!canStep || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
-    showPhoto(currentPhoto + (event.key === "ArrowLeft" ? -1 : 1));
+    stepTo(event.key === "ArrowLeft" ? -1 : 1);
   });
 }
 

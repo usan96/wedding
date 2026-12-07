@@ -677,51 +677,115 @@ ICONS = {
 }
 
 
+LANDSCAPE_RATIO = 1.2
+ROW_SIZES = {
+    "3": "(min-width: 480px) 160px, 33vw",
+    "2": "(min-width: 480px) 240px, 50vw",
+    "wide": "(min-width: 480px) 480px, 100vw",
+    "single": "(min-width: 480px) 480px, 100vw",
+}
+
+
+def run_row_sizes(count: int) -> list[int]:
+    """Row lengths for `count` consecutive portrait photos: rows of 3, with rows of 2 placed symmetrically."""
+    if count <= 1:
+        return [1] * count
+    pairs = (0, 2, 1)[count % 3]
+    rows = [3] * ((count - 2 * pairs) // 3)
+    total = len(rows) + pairs
+    if pairs == 1:
+        places = (total // 2,)
+    elif pairs == 2:
+        places = (1, total - 2) if total >= 4 else (0, total - 1)
+    else:
+        places = ()
+    for place in places:
+        rows.insert(place, 2)
+    return rows
+
+
+def gallery_rows(sizes: Sequence[tuple[int, int]]) -> list[list[int]]:
+    """Group photo indexes into rows: a landscape photo fills a row, each run of others is split by run_row_sizes."""
+    rows = []
+    run = []
+
+    def close_run():
+        start = 0
+        for length in run_row_sizes(len(run)):
+            rows.append(run[start:start + length])
+            start += length
+        run.clear()
+
+    for index, (width, height) in enumerate(sizes):
+        if width / height >= LANDSCAPE_RATIO:
+            close_run()
+            rows.append([index])
+        else:
+            run.append(index)
+    close_run()
+    return rows
+
+
+def row_kind(images, row):
+    if len(row) > 1:
+        return str(len(row))
+    image = images[row[0]].image
+    return "wide" if image.width / image.height >= LANDSCAPE_RATIO else "single"
+
+
 def render_gallery(images: Sequence[GalleryImage]) -> str:
     if not images:
         return ""
 
-    cells = []
+    rows = []
     first_url = page_url(images[0].image.path)
-    for number, item in enumerate(images, start=1):
-        full = item.image
-        url = page_url(full.path)
-        alt = escape(item.photo.alt or f"웨딩 사진 {number}")
-        wide = number in (4, 5, 12, 13)
-        span = " gallery-photo--wide" if wide else ""
-        style = f' style="background-color: {escape(item.color)}"' if item.color else ""
-        source = url
-        responsive = ""
-        if item.thumbnails:
-            source = page_url(item.thumbnails[0][0])
-            candidates = [f"{page_url(path)} {width}w" for path, width in item.thumbnails]
-            candidates.append(f"{url} {full.width}w")
-            sizes = "(min-width: 390px) 193px, 50vw" if wide else "(min-width: 390px) 127px, 33vw"
-            responsive = f' srcset="{", ".join(candidates)}" sizes="{sizes}"'
-        cells.append(
-            f'        <a class="gallery-photo{span}" href="{url}"{style}>\n'
-            f'          <img src="{source}"{responsive} alt="{alt}" width="{full.width}" height="{full.height}"'
-            ' loading="lazy" decoding="async">\n'
-            '        </a>\n'
+    for row in gallery_rows([(item.image.width, item.image.height) for item in images]):
+        kind = row_kind(images, row)
+        cells = []
+        for index in row:
+            item = images[index]
+            full = item.image
+            url = page_url(full.path)
+            alt = escape(item.photo.alt or f"웨딩 사진 {index + 1}")
+            style = f' style="background-color: {escape(item.color)}"' if item.color else ""
+            source = url
+            responsive = ""
+            if item.thumbnails:
+                source = page_url(item.thumbnails[0][0])
+                candidates = [f"{page_url(path)} {width}w" for path, width in item.thumbnails]
+                candidates.append(f"{url} {full.width}w")
+                responsive = f' srcset="{", ".join(candidates)}" sizes="{ROW_SIZES[kind]}"'
+            cells.append(
+                f'          <a class="gallery-photo" href="{url}"{style}>\n'
+                f'            <img src="{source}"{responsive} alt="{alt}" width="{full.width}" height="{full.height}"'
+                ' loading="lazy" decoding="async">\n'
+                '          </a>\n'
+            )
+        rows.append(
+            f'        <div class="gallery-row gallery-row--{kind}" data-reveal>\n'
+            + "".join(cells)
+            + '        </div>\n'
         )
     return (
         '    <section class="section gallery" aria-labelledby="gallery-title">\n'
         f'{INK_LINE}'
         '      <h2 id="gallery-title" class="section-label" lang="en" data-reveal>Gallery</h2>\n'
         '      <div class="gallery-photos">\n'
-        + "".join(cells)
+        + "".join(rows)
         + '      </div>\n'
         '      <p class="gallery-hint">클릭하면 이미지를 크게 보실 수 있습니다.</p>\n'
         '      <dialog class="gallery-dialog" aria-label="웨딩 사진 크게 보기">\n'
         '        <div class="gallery-dialog-content">\n'
-        '          <button class="gallery-close" type="button" aria-label="사진 닫기" autofocus></button>\n'
+        '          <div class="gallery-bar">\n'
+        '            <p class="gallery-position" role="status"></p>\n'
+        '            <button class="gallery-close" type="button" aria-label="사진 닫기" autofocus></button>\n'
+        '          </div>\n'
         '          <div class="gallery-stage">\n'
-        f'            <img class="gallery-full-photo" src="{first_url}" alt="" hidden>\n'
+        f'            <img class="gallery-full-photo" src="{first_url}" alt="" draggable="false" hidden>\n'
         '            <p class="gallery-message" role="status"></p>\n'
         '          </div>\n'
         '          <div class="gallery-controls">\n'
         '            <button type="button" data-gallery-step="-1" aria-label="이전 사진"></button>\n'
-        '            <p class="gallery-position" role="status"></p>\n'
         '            <button type="button" data-gallery-step="1" aria-label="다음 사진"></button>\n'
         '          </div>\n'
         '        </div>\n'

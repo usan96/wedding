@@ -35,6 +35,17 @@ class RenderedPage(unittest.TestCase):
         links = re.findall(r'<a class="gallery-photo[^"]*" href="([^"]+)"', self.page)
         self.assertEqual(links, ["./" + quote(path) for path in self.values["gallery_order"]])
 
+    def test_gallery_rows_hold_every_photo_once(self):
+        rows = re.findall(r'<div class="gallery-row gallery-row--(\w+)"[^>]*>(.*?)</div>', self.page, flags=re.S)
+        counts = [row.count('class="gallery-photo"') for _, row in rows]
+        self.assertEqual(sum(counts), len(self.values["gallery_order"]))
+        for kind, count in zip((kind for kind, _ in rows), counts):
+            self.assertEqual(count, {"3": 3, "2": 2, "wide": 1, "single": 1}[kind])
+
+    def test_gallery_omitted_without_photos(self):
+        page = generator.render(self.invitation, replace(self.assets, gallery=()))
+        self.assertNotIn('class="section gallery"', page)
+
     @staticmethod
     def visible_text(html):
         return " ".join(unescape(re.sub(r"<[^>]+>", "", html)).split())
