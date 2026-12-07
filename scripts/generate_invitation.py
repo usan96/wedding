@@ -654,6 +654,28 @@ def calendar_rows(event_date):
 
 INK_LINE = '      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>\n'
 
+_ICON_OPEN = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"'
+    ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+)
+ICONS = {
+    name: _ICON_OPEN + body + "</svg>"
+    for name, body in {
+        "subway": '<rect x="5.5" y="3" width="13" height="14" rx="3.5"/><path d="M5.5 10.5h13M10 6h4"/>'
+                  '<path d="M9 13.75h.01M15 13.75h.01"/><path d="m8.5 17-2 3.5M15.5 17l2 3.5M7.5 19h9"/>',
+        "car": '<path d="M4.5 17v-4.5l1.8-4.6A1.5 1.5 0 0 1 7.7 7h8.6a1.5 1.5 0 0 1 1.4.9l1.8 4.6V17z"/>'
+               '<path d="M4.5 12.5h15M7.5 14.75h1M15.5 14.75h1M6.5 17v2M17.5 17v2"/>',
+        "bus": '<rect x="5" y="3.5" width="14" height="15" rx="2.5"/><path d="M5 11.5h14M5 7.5h14"/>'
+               '<path d="M8.5 15h1M14.5 15h1M7.5 18.5v2M16.5 18.5v2M3 8.5v2M21 8.5v2"/>',
+        "shuttle": '<path d="M5.5 17H4a1 1 0 0 1-1-1V8a1.5 1.5 0 0 1 1.5-1.5h10.3a1.5 1.5 0 0 1 1.1.5l3.6 4'
+                   ' 1.6.6a1.5 1.5 0 0 1 .9 1.4V16a1 1 0 0 1-1 1h-1.5M9.5 17h5"/>'
+                   '<circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 11h16.5M9.5 6.5V11"/>',
+        "parking": '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3a2.75 2.75 0 0 1 0 5.5h-3"/>',
+        "copy": '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/>'
+                '<path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+    }.items()
+}
+
 
 def render_gallery(images: Sequence[GalleryImage]) -> str:
     if not images:
@@ -711,12 +733,10 @@ def render_gallery(images: Sequence[GalleryImage]) -> str:
 def render_directions(invitation, venue_map):
     directions = invitation.directions
     address = (
-        '      <div class="address-line">\n'
+        '      <div class="address-line" data-reveal style="--reveal-order: 1">\n'
         f'        <p class="venue-address">{escape(invitation.venue_address)}</p>\n'
         '        <button type="button" class="address-copy" aria-label="예식장 주소 복사" hidden>'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">'
-        '<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M6 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/>'
-        '</svg></button>\n'
+        f'{ICONS["copy"]}</button>\n'
         '        <p class="address-status" role="status"></p>\n'
         '      </div>\n'
     )
@@ -748,7 +768,7 @@ def render_directions(invitation, venue_map):
         )
     return (
         f'        {address}'
-        '        <figure class="venue-map">\n'
+        '        <figure class="venue-map" data-reveal="fade">\n'
         '          <div class="venue-map-frame">\n'
         f'            <a class="venue-map-preview" href="{kakao_map}">\n'
         f'              <img class="venue-map-image" src="{map_url}" alt="{venue} 위치와 주변 도로"'
@@ -764,7 +784,7 @@ def render_directions(invitation, venue_map):
         '          <figcaption><a href="https://www.openstreetmap.org/copyright">'
         '© OpenStreetMap contributors</a></figcaption>\n'
         '        </figure>\n'
-        '        <div class="directions-actions">\n'
+        '        <div class="directions-actions" data-reveal>\n'
         f'          <a class="directions-link" href="{naver_url}" data-naver-query="{naver_query}">네이버지도</a>\n'
         f'          <a class="directions-link" href="{tmap_url}"{tmap_action}>T MAP</a>\n'
         f'          <a class="directions-link" href="{kakao_url}">카카오맵</a>\n'
@@ -791,40 +811,46 @@ def render_parents(invitation):
 
 
 def render_transport(invitation, shuttle_photo):
+    def opening(icon, label):
+        order = sum('class="transport-details"' in entry for entry in entries)
+        return (
+            f'        <details class="transport-details" data-reveal style="--reveal-order: {order}">'
+            f'<summary>{ICONS[icon]}<span>{label}</span></summary>\n'
+        )
+
     entries = []
-    for label, description in (
-        ("지하철 이용 시", invitation.subway),
-        ("자차 이용 시", invitation.car),
-        ("버스 이용 시", invitation.bus),
+    for icon, label, description in (
+        ("subway", "지하철 이용 시", invitation.subway),
+        ("car", "자차 이용 시", invitation.car),
+        ("bus", "버스 이용 시", invitation.bus),
     ):
         description = escape(description.strip())
         if description:
             entries.append(
-                '        <details class="transport-details">\n'
-                f'          <summary>{label}</summary>\n'
-                f'          <p class="transport-description">{description}</p>\n'
+                opening(icon, label)
+                + f'          <p class="transport-description">{description}</p>\n'
                 '        </details>\n'
             )
     parking = escape(invitation.parking.strip())
     shuttle = escape(invitation.shuttle.strip())
     if shuttle or shuttle_photo is not None:
-        entries.append('        <details class="transport-details"><summary>셔틀버스</summary>\n')
+        entries.append(opening("shuttle", "셔틀버스"))
         if shuttle:
             entries.append(f'          <p class="transport-description">{shuttle}</p>\n')
         if shuttle_photo is not None:
             photo_url = page_url(shuttle_photo.path)
             entries.append(
-                '\n          <details class="shuttle-photo">\n'
+                '          <details class="shuttle-photo">\n'
                 '            <summary>탑승지 사진 보기</summary>\n'
                 f'            <img src="{photo_url}" alt="셔틀 탑승 장소"'
                 f' width="{shuttle_photo.width}" height="{shuttle_photo.height}" loading="lazy" decoding="async">\n'
-                '          </details>\n        '
+                '          </details>\n'
             )
         entries.append('        </details>\n')
     if parking:
         entries.append(
-            '        <details class="transport-details"><summary>주차 안내</summary>\n'
-            f'          <p class="transport-description">{parking}</p>\n'
+            opening("parking", "주차 안내")
+            + f'          <p class="transport-description">{parking}</p>\n'
             '        </details>\n'
         )
     if not entries:
@@ -834,16 +860,16 @@ def render_transport(invitation, shuttle_photo):
 
 def render_contacts(invitation):
     panels = []
-    for field, account, label in (
+    for order, (field, account, label) in enumerate((
         ("groom_phone", invitation.groom_account, "신랑"),
         ("bride_phone", invitation.bride_account, "신부"),
-    ):
+    )):
         display_number = getattr(invitation, field).strip()
         if not display_number and account is None:
             continue
         panels.append(
-            '        <details class="contact-card">\n'
-            f'          <summary>{label} 측</summary>\n'
+            f'        <details class="contact-card" data-reveal style="--reveal-order: {order}">\n'
+            f'          <summary><span>{label} 측</span></summary>\n'
             '          <div class="contact-content">\n'
         )
         if display_number:
@@ -860,7 +886,7 @@ def render_contacts(invitation):
                 '            <div class="account-row">\n'
                 f'              <p>{escape(account.bank)} <span class="account-number">{escape(account.number)}</span></p>\n'
                 f'              <button type="button" class="account-copy" aria-label="{label} 측 계좌번호 복사" hidden>'
-                '<span class="account-copy-icon" aria-hidden="true"></span></button>\n'
+                '<span class="account-copy-icon" aria-hidden="true"></span><span class="account-copy-text">복사</span></button>\n'
                 '            </div>\n'
                 '            <p class="account-status" role="status"></p>\n'
             )
@@ -870,7 +896,7 @@ def render_contacts(invitation):
     account_message = ""
     if invitation.groom_account or invitation.bride_account:
         account_message = (
-            '      <p class="contacts-message">멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>'
+            '      <p class="contacts-message" data-reveal>멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>'
             '계좌번호를 안내드립니다.</p>\n'
         )
     return (
@@ -878,7 +904,7 @@ def render_contacts(invitation):
         f'{INK_LINE}'
         '      <h2 id="contacts-title" class="section-label" data-reveal>마음 전하실 곳</h2>\n'
         + account_message
-        + '      <p class="contacts-message">소중한 축하를 보내주셔서 감사드리며,<br>'
+        + '      <p class="contacts-message" data-reveal>소중한 축하를 보내주셔서 감사드리며,<br>'
         '따뜻한 마음에 깊이 감사드립니다.</p>\n'
         '      <div class="contact-panels">\n'
         + "".join(panels)

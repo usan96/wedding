@@ -122,6 +122,20 @@ class RenderedPage(unittest.TestCase):
         text = " ".join(re.sub(r"<[^>]+>", " ", family).split())
         self.assertIn(f'{self.values["groom_father_name"]}·{self.values["groom_mother_name"]}의 장남 {self.values["groom_name"]}', text)
 
+    def test_transport_summaries_have_an_icon_and_label(self):
+        summaries = re.findall(r'<details class="transport-details"[^>]*>\s*<summary>(.*?)</summary>', self.page, flags=re.S)
+        self.assertEqual([re.sub(r"<svg.*?</svg>", "", s, flags=re.S) for s in summaries],
+                         [f"<span>{label}</span>" for label in ("지하철 이용 시", "자차 이용 시", "버스 이용 시", "셔틀버스", "주차 안내")])
+        for summary in summaries:
+            self.assertIn("<svg", summary)
+
+    def test_account_copy_buttons_keep_their_labels(self):
+        self.assertIn('aria-label="신랑 측 계좌번호 복사"', self.page)
+        self.assertIn('aria-label="신부 측 계좌번호 복사"', self.page)
+
+    def test_page_has_one_toast(self):
+        self.assertEqual(self.page.count('class="toast"'), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -60,8 +60,8 @@ $parents      <p class="greeting-message">
 $gallery    <section class="section schedule" aria-labelledby="schedule-title">
       <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
       <h2 id="schedule-title" class="section-label" lang="en" data-reveal>Date</h2>
-      <p class="event-date"><time datetime="$event_datetime">$schedule_date $event_time</time></p>
-      <div class="calendar-card">
+      <p class="event-date" data-reveal><time datetime="$event_datetime">$schedule_date $event_time</time></p>
+      <div class="calendar-card" data-reveal style="--reveal-order: 1">
         <table class="calendar">
           <caption><span class="visually-hidden">$calendar_year년 </span>$calendar_month</caption>
           <thead>
@@ -81,13 +81,13 @@ $calendar_rows          </tbody>
           <div><dt lang="en">Sec</dt><dd data-unit="seconds"></dd></div>
         </dl>
       </div>
-      <p class="wedding-status" hidden>$groom_name <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.8 13a5.4 5.4 0 0 1 7.6-7.7l.6.7.6-.7a5.4 5.4 0 0 1 7.6 7.7Z"/></svg> $bride_name<span class="wedding-status-text"></span></p>
+      <p class="wedding-status" data-reveal hidden>$groom_name <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.8 13a5.4 5.4 0 0 1 7.6-7.7l.6.7.6-.7a5.4 5.4 0 0 1 7.6 7.7Z"/></svg> $bride_name<span class="wedding-status-text"></span></p>
     </section>
 
     <section class="section location" aria-labelledby="location-title">
       <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
       <h2 id="location-title" class="section-label" lang="en" data-reveal>Location</h2>
-      <p class="event-venue">$venue_summary</p>
+      <p class="event-venue" data-reveal>$venue_summary</p>
 $directions_section$transport    </section>
 
 $contacts    <footer class="closing">
@@ -107,6 +107,7 @@ $contacts    <footer class="closing">
         </label>
       </div>
     </footer>
+    <p class="toast" role="status" hidden></p>
   </main>
 </body>
 </html>

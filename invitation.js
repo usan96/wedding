@@ -130,6 +130,29 @@ if (countdown) {
   }
 }
 
+const toast = document.querySelector(".toast");
+let toastTimer;
+
+// One shared message at the bottom of the screen. It is shown before its text is set so that
+// screen readers announce the new text of the live region.
+function showToast(message) {
+  if (!toast) return;
+  window.clearTimeout(toastTimer);
+  toast.textContent = "";
+  toast.hidden = false;
+  window.requestAnimationFrame(() => {
+    toast.textContent = message;
+    toast.classList.add("is-visible");
+  });
+  toastTimer = window.setTimeout(() => {
+    toast.classList.remove("is-visible");
+    toastTimer = window.setTimeout(() => {
+      toast.hidden = true;
+      toast.textContent = "";
+    }, 200);
+  }, 2000);
+}
+
 const copyAddress = document.querySelector(".address-copy");
 
 function selectText(element) {
@@ -147,7 +170,8 @@ if (copyAddress) {
   copyAddress.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(address.textContent.trim());
-      status.textContent = "예식장 주소를 복사했어요.";
+      status.textContent = "";
+      showToast("예식장 주소를 복사했어요.");
     } catch {
       selectText(address);
       status.textContent = "선택된 주소를 복사해 주세요.";
@@ -163,11 +187,45 @@ for (const button of document.querySelectorAll(".account-copy")) {
   button.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(number.textContent.trim());
-      status.textContent = "계좌번호를 복사했어요.";
+      status.textContent = "";
+      showToast("계좌번호를 복사했어요.");
     } catch {
       selectText(number);
       status.textContent = "선택된 계좌번호를 복사해 주세요.";
     }
+  });
+}
+
+// Panels keep native <details> behaviour; with motion allowed their height follows the toggle.
+const panelMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+for (const panel of document.querySelectorAll(".transport-details, .contact-card")) {
+  const summary = panel.querySelector(":scope > summary");
+  let animation;
+
+  summary?.addEventListener("click", (event) => {
+    if (panelMotion.matches || typeof panel.animate !== "function") return;
+    event.preventDefault();
+    const start = panel.getBoundingClientRect().height;
+    const opening = !panel.open || panel.classList.contains("is-closing");
+    animation?.cancel();
+    panel.classList.toggle("is-closing", !opening);
+    panel.open = true;
+    const end = opening
+      ? panel.getBoundingClientRect().height
+      : summary.getBoundingClientRect().height + panel.offsetHeight - panel.clientHeight;
+    panel.style.overflow = "hidden";
+    const current = panel.animate(
+      { height: [`${start}px`, `${end}px`] },
+      { duration: 260, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
+    );
+    animation = current;
+    current.addEventListener("finish", () => {
+      if (!opening) panel.open = false;
+      panel.classList.remove("is-closing");
+      panel.style.overflow = "";
+      animation = undefined;
+    });
   });
 }
 
@@ -384,7 +442,7 @@ shareButton.addEventListener("click", async () => {
 
   try {
     await navigator.clipboard.writeText(url.href);
-    status.textContent = "청첩장 주소를 복사했어요.";
+    showToast("청첩장 주소를 복사했어요.");
   } catch {
     address.value = url.href;
     link.hidden = false;

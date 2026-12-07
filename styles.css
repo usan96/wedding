@@ -306,48 +306,55 @@ button, summary { cursor: pointer; }
 
 .event-date { margin-top: 28px; }
 
+/* Date: the calendar card is the anchor of the section; numerals sit on one clean grid. */
 .calendar-card {
-  margin-top: 35px;
-  padding: 24px 29px 38px;
-  border-radius: 11px;
+  margin-top: 28px;
+  padding: 26px 26px 30px;
+  border-radius: 14px;
   background: var(--blush);
 }
 
 .calendar {
-  width: calc(100% + 22px);
-  margin-inline: -11px;
+  width: calc(100% + 12px);
+  margin-inline: -6px;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .calendar caption {
   position: relative;
-  height: 57px;
+  padding-bottom: 16px;
   color: #b74749;
-  font-size: 1.5625rem;
+  font: 400 1.5rem / 1.3 var(--font-serif);
+  -webkit-text-stroke: 0;
 }
 
 .calendar caption::after {
   position: absolute;
-  inset: auto 11px 0;
+  inset: auto 6px 0;
   height: 1px;
-  background: #d98484;
+  background: rgb(191 16 18 / 20%);
   content: "";
 }
 
 .calendar th, .calendar td {
-  height: 43.6px;
+  height: 44px;
   padding: 0;
   font-weight: 400;
   text-align: center;
+  vertical-align: middle;
 }
 
 .calendar th {
-  height: 50.6px;
-  padding-top: 13px;
-  vertical-align: middle;
+  height: 52px;
+  padding-top: 8px;
+  font-size: 0.8125rem;
+}
+
+.calendar td {
+  font: 500 1.125rem / 1 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-text-stroke: 0;
 }
 
 .calendar :is(th, td):first-child,
@@ -357,37 +364,53 @@ button, summary { cursor: pointer; }
 .wedding-day {
   display: inline-grid;
   place-items: center;
-  width: min(2.125rem, 100%);
-  aspect-ratio: 1;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--deep-red);
   color: #fff;
-  font-weight: 700;
+  vertical-align: middle;
 }
 
 .countdown {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 20px;
-  padding: 17px 7px 0;
-  border-top: 1px solid #d98484;
-  font-variant-numeric: tabular-nums;
+  margin-top: 18px;
+  padding-top: 22px;
+  border-top: 1px solid rgb(191 16 18 / 20%);
 }
 
 .countdown div { position: relative; }
 .countdown div + div::before {
   position: absolute;
-  bottom: 4px;
+  bottom: 0.5rem;
   left: 0;
-  transform: translateX(-50%);
+  color: rgb(173 0 0 / 45%);
   content: ":";
-  font-size: 1.2rem;
+  font: 500 1.375rem / 1 var(--font-latin);
+  transform: translateX(-50%);
 }
 
-.countdown dt { color: #a8484b; }
-.countdown dd { font-size: clamp(1.1875rem, 6.4cqw, 1.5625rem); }
+.countdown dt {
+  color: #a8484b;
+  font: italic 500 0.875rem / 1.2 var(--font-latin);
+  letter-spacing: 0.04em;
+  -webkit-text-stroke: 0;
+}
 
-.wedding-status { margin-top: 24px; }
+.countdown dd {
+  margin-top: 4px;
+  font: 500 1.75rem / 1.2 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-text-stroke: 0;
+}
+
+.wedding-status {
+  margin-top: 28px;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+
 .wedding-status strong { color: var(--red); font-weight: 400; }
 .heart {
   display: inline-block;
@@ -503,55 +526,58 @@ button, summary { cursor: pointer; }
 .gallery-controls button:last-child::before { transform: translateX(-2px) rotate(-45deg); }
 .gallery-dialog :focus-visible { outline-color: white; }
 
+/* Location: venue, address, map, three equal direction buttons, then the transport panels. */
 .event-venue { margin-top: 28px; }
+
 .address-line {
-  position: relative;
   display: flex;
-  min-height: 29px;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  color: var(--muted);
   font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
+.venue-address { text-wrap: balance; }
+
 .address-copy {
-  position: relative;
   display: grid;
-  flex: 0 0 23px;
-  height: 29px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  /* The 44px target reaches past the glyph; the icon itself sits 6px after the address. */
+  margin: 0 -13px 0 -7px;
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: transparent;
-  color: #76747b;
+  color: var(--muted);
 }
 
-.address-copy::after { position: absolute; inset: -7.5px -9px; content: ""; }
-.address-copy svg { width: 16px; }
-.address-status:not(:empty) {
-  position: absolute;
-  z-index: 12;
-  top: calc(100% + 4px);
-  padding: 5px 11px;
-  border-radius: 20px;
-  background: #514c50;
-  color: #fff;
-  font-size: 0.8125rem;
+.address-copy svg { width: 18px; height: 18px; }
+.address-copy:is(:hover, :focus-visible) { color: var(--deep-red); }
+.address-copy:focus-visible { outline-offset: -4px; }
+.address-status:empty { display: none; }
+.address-status {
+  flex: 0 0 100%;
+  margin-top: 4px;
+  font-size: 0.875rem;
 }
 
 .venue-map {
   position: relative;
-  margin: 18px 8px 0;
+  margin-top: 24px;
 }
 
 .venue-map-frame {
   position: relative;
   overflow: hidden;
   aspect-ratio: 326 / 235;
-  border: 2px solid #fff;
-  border-radius: 11px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
   background: #edefe9;
-  box-shadow: 0 2px 5px rgb(24 24 20 / 25%);
 }
 
 .venue-map-preview, .venue-map-image, .venue-map-interactive, .venue-map-naver {
@@ -568,13 +594,13 @@ button, summary { cursor: pointer; }
 .venue-map-hint {
   position: absolute;
   z-index: 500;
-  bottom: 10px;
+  bottom: 12px;
   left: 50%;
   width: max-content;
-  max-width: calc(100% - 18px);
-  padding: 5px 11px;
-  border-radius: 30px;
-  background: rgb(62 62 48 / 76%);
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(58 55 58 / 78%);
   color: #fff;
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -588,169 +614,193 @@ button, summary { cursor: pointer; }
 
 .venue-map[data-map-provider="openstreetmap"] figcaption {
   position: absolute;
-  right: 3px;
-  bottom: 2px;
+  right: 1px;
+  bottom: 1px;
   z-index: 501;
   display: block;
-  padding: 0 3px;
+  padding: 0 4px;
+  border-radius: 0 0 13px;
   background: #fffe;
   font-size: 0.625rem;
 }
 
 .directions-actions {
-  display: flex;
-  width: min(100%, 285px);
-  margin: 22px auto 0;
-  border-radius: 30px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .directions-link {
-  position: relative;
   display: grid;
-  flex: 1 0 0;
-  min-width: 44px;
-  min-height: 44px;
+  min-height: 48px;
   place-items: center;
-  padding: 4px;
-  border-radius: 26px;
-  font-size: 0.875rem;
+  padding: 4px 8px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 50%);
+  font-size: 0.9375rem;
+  line-height: 1.3;
   text-decoration: none;
+  transition: border-color 200ms ease, background-color 200ms ease;
 }
 
-.directions-link + .directions-link::before {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 1px;
-  height: 11px;
-  background: #dedce1;
-  content: "";
-  transform: translateY(-50%);
+.directions-link:is(:hover, :focus-visible) {
+  border-color: rgb(191 16 18 / 40%);
+  background: rgb(247 235 235 / 50%);
 }
 
-.directions-link:is(:hover, :focus-visible) { background: var(--blush); }
 .directions-notice { display: none; margin-top: 8px; }
 .directions-notice:target { display: block; }
 
+/* Panels: hairline cards with an icon, the label and a chevron on one centre line. */
 .transport, .contact-panels {
   display: grid;
   gap: 10px;
-  margin-top: 19px;
+  margin-top: 28px;
   text-align: start;
 }
 
-.transport-details, .contact-card { border-radius: 5px; }
-
-.directions-actions, .transport-details, .contact-card {
-  border: 1px solid #91848a;
+.transport-details, .contact-card {
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 50%);
 }
 
 :is(.transport-details, .contact-card) > summary {
   display: flex;
-  min-height: 58px;
+  min-height: 56px;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px 12px 16px;
+  padding: 8px 20px 8px 16px;
+  border-radius: inherit;
+  font-size: 1rem;
+}
+
+:is(.transport-details, .contact-card) > summary > span { flex: 1; }
+
+.transport-details > summary svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
 }
 
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 
 :is(.transport-details, .contact-card) > summary::after {
-  flex: 0 0 11px;
-  height: 11px;
-  margin-right: 1px;
-  border: solid #89878b;
+  flex: 0 0 8px;
+  height: 8px;
+  border: solid var(--muted);
   border-width: 0 1.5px 1.5px 0;
   content: "";
-  transform: translateY(-3px) rotate(45deg);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 260ms var(--ease-out);
 }
 
-:is(.transport-details, .contact-card)[open] > summary::after {
-  transform: translateY(3px) rotate(225deg);
+:is(.transport-details, .contact-card)[open]:not(.is-closing) > summary::after {
+  transform: translateY(2px) rotate(225deg);
 }
+
+:is(.transport-details, .contact-card) > summary:focus-visible { outline-offset: -2px; }
 
 .transport-description {
-  padding: 0 16px 15px;
+  padding: 2px 20px 18px 48px;
+  font-size: 0.9375rem;
+  line-height: 1.75;
   white-space: pre-line;
 }
 
-.shuttle-photo { margin: 0 16px 16px; }
+.shuttle-photo { margin: -4px 20px 18px 48px; }
 .shuttle-photo summary {
-  display: list-item;
+  display: inline-flex;
   min-height: 44px;
-  padding: 10px 0;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
   text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
-.shuttle-photo img { width: 100%; height: auto; border-radius: 4px; }
+.shuttle-photo summary:focus-visible { outline-offset: 0; }
+.shuttle-photo img { width: 100%; height: auto; margin-top: 4px; border-radius: 8px; }
 
-.contact-panels { margin-top: 24px; }
-.contact-content { padding: 0 16px 15px; }
+/* Accounts: the number is the one thing guests need, so it gets room and a clear copy button. */
+.contact-panels { margin-top: 32px; }
+.contact-content { padding: 0 16px 16px; }
 
 .contact-link { display: inline-block; padding-block: 9px; }
 .account-holder {
-  margin-bottom: 9px;
-  font-size: 1.0625rem;
+  margin-bottom: 10px;
+  font-size: 1rem;
 }
 
 .account-holder span {
-  margin-right: 5px;
+  margin-right: 6px;
   color: var(--muted);
   font-size: 0.9375rem;
 }
 
 .account-row {
   display: flex;
-  min-height: 44px;
+  min-height: 56px;
   align-items: center;
   justify-content: space-between;
-  padding-left: 12px;
-  overflow-wrap: anywhere;
-  border-radius: 5px;
-  background: #f2dada;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 10px;
+  background: var(--blush);
+}
+
+.account-row p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.account-number {
+  color: var(--ink);
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
-.account-row p { padding-block: 8px; }
 .account-copy {
-  display: grid;
-  flex: 0 0 44px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: 44px;
   min-height: 44px;
-  place-items: center;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: #775e65;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+  transition: border-color 200ms ease, color 200ms ease;
 }
 
-.account-copy:is(:hover, :focus-visible) { background: #ebcacc; }
+.account-copy:is(:hover, :focus-visible) {
+  border-color: rgb(191 16 18 / 40%);
+  color: var(--deep-red);
+}
+
+/* The same copy glyph as the address button (ICONS["copy"]), drawn as a mask in currentColor. */
 .account-copy-icon {
-  position: relative;
-  width: 17px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: var(--icon-copy) center / contain no-repeat;
+  mask: var(--icon-copy) center / contain no-repeat;
+  --icon-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8.5' y='8.5' width='11' height='11' rx='2'/%3E%3Cpath d='M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5'/%3E%3C/svg%3E");
 }
 
-.account-copy-icon::before,
-.account-copy-icon::after {
-  position: absolute;
-  width: 11px;
-  height: 14px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  content: "";
-}
-
-.account-copy-icon::before { inset: 0 auto auto 0; }
-.account-copy-icon::after {
-  inset: auto 0 0 auto;
-  background: #f2dada;
-}
-
-.account-copy:is(:hover, :focus-visible) .account-copy-icon::after { background: #ebcacc; }
 .account-status:not(:empty) {
-  margin-top: 7px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: 0.875rem;
 }
@@ -758,10 +808,35 @@ summary::-webkit-details-marker { display: none; }
 .contacts-message {
   margin-top: 28px;
   font-size: 0.9375rem;
-  line-height: 1.25;
+  line-height: 1.85;
 }
 
-.contacts-message + .contacts-message { margin-top: 21px; }
+.contacts-message + .contacts-message { margin-top: 16px; }
+
+/* Toast: copy and share results, shown briefly at the bottom of the screen. */
+.toast {
+  position: fixed;
+  z-index: 1000;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgb(58 55 58 / 92%);
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 200ms ease, transform 200ms var(--ease-out);
+  pointer-events: none;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 
 /* Closing: the lettering once more, the date, and a way to pass the invitation on. */
 .closing {
@@ -847,13 +922,18 @@ summary::-webkit-details-marker { display: none; }
     transform: none;
     transition: none;
   }
+
+  :is(.transport-details, .contact-card) > summary::after,
+  .toast { transition: none; }
 }
 
 @media (max-width: 350px) {
   :root { --gutter: 18px; }
   .greeting-message { font-size: 0.9375rem; }
-  .calendar-card { padding-inline: 22px; }
+  .calendar-card { padding-inline: 20px; }
   .wedding-status { font-size: 0.9375rem; }
+  .transport-description { padding-inline: 16px; }
+  .shuttle-photo { margin-inline: 16px; }
 }
 
 /* Desktop: the column floats over a soft, blurred echo of the cover photo. */
