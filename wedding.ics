@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//wedding-invitation//calendar_event//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:wedding-20270327T053000Z@usan96.github.io
+DTSTAMP:20270327T053000Z
+DTSTART:20270327T053000Z
+DTEND:20270327T070000Z
+SUMMARY:김병남 ♥ 김민아 결혼식
+LOCATION:W스퀘어컨벤션 L층 그레이스홀\, 경기도 성남시 분
+ 당구 판교역로226번길 16
+DESCRIPTION:https://usan96.github.io/wedding/
+URL:https://usan96.github.io/wedding/
+END:VEVENT
+END:VCALENDAR

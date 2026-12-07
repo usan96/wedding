@@ -28,6 +28,26 @@ curl -fsSL -o cormorantgaramond-OFL.txt https://raw.githubusercontent.com/google
 
 URL 안의 대괄호는 `%5B`, `%5D`로 적습니다. zsh에서는 대괄호가 들어간 파일 이름을 따옴표로 감싸야 합니다.
 
+## 받은 날짜와 체크섬
+
+아래 파일은 2026-12-07에 받았습니다. 위 URL은 Google Fonts 저장소의 `main` 브랜치를 가리키므로 나중에 받으면 내용이 바뀌었을 수 있습니다. `shasum -a 256 <파일>`로 비교합니다.
+
+| 받은 파일 | SHA-256 |
+| --- | --- |
+| `GowunBatang-Regular.ttf` | `466c593e7147412e748af4856d5ad14709b5a860bdf62b9c2546f2c5874e9849` |
+| `CormorantGaramond[wght].ttf` | `b20b7d9626dd956b2c5e558692ad328b1f19e3275e2782db4fa07670d83f35e0` |
+| `CormorantGaramond-Italic[wght].ttf` | `0f48ea6abb2084537854f7174c470991a463b13036309e3b50a81511611c530d` |
+| `gowunbatang-OFL.txt` (`gowun-batang-OFL.txt`로 저장) | `49a57cc769fa9affd6eefb9070a61e3d3f6b757c97cafb15848bc6d1c81acc78` |
+| `cormorantgaramond-OFL.txt` (`cormorant-garamond-OFL.txt`로 저장) | `60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956` |
+
+아래 명령으로 만들어 이 폴더에 넣은 WOFF2 파일입니다.
+
+| 만든 파일 | SHA-256 |
+| --- | --- |
+| `gowun-batang.woff2` | `9529262be340bd95b029c7ed063a69e9bbb41a3866fe3450da6b17caefab0fbf` |
+| `cormorant-garamond-500.woff2` | `530c440620c2568ab2f67e34a73d24043c564eae3a69a35d1e81bf1d14981695` |
+| `cormorant-garamond-500-italic.woff2` | `4ef0c26e39ed813533c55a8d442b75f3f988716b7856eca7e59660672436f776` |
+
 ## Gowun Batang
 
 원본: https://raw.githubusercontent.com/google/fonts/main/ofl/gowunbatang/GowunBatang-Regular.ttf
