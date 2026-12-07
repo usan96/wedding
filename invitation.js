@@ -414,16 +414,22 @@ if (venueMap && /^https?:$/.test(location.protocol)) {
 
   let leafletLoading;
 
+  // Leaflet reads its marker image path from its stylesheet when the first marker is made, so the map
+  // waits for both files; if either fails, the static map image stays.
   function loadLeaflet() {
-    if (window.L) return Promise.resolve(window.L);
-    leafletLoading ??= new Promise((resolve) => {
+    leafletLoading ??= window.L ? Promise.resolve(window.L) : new Promise((resolve) => {
+      const loaded = (element) => new Promise((settle) => {
+        element.addEventListener("load", () => settle(true), { once: true });
+        element.addEventListener("error", () => settle(false), { once: true });
+      });
       const stylesheet = document.createElement("link");
       stylesheet.rel = "stylesheet";
       stylesheet.href = leafletCss;
       const script = document.createElement("script");
       script.src = leafletJs;
-      script.addEventListener("load", () => resolve(window.L), { once: true });
-      script.addEventListener("error", () => resolve(undefined), { once: true });
+      Promise.all([loaded(stylesheet), loaded(script)]).then(([styled, scripted]) => {
+        resolve(styled && scripted ? window.L : undefined);
+      });
       document.head.append(stylesheet, script);
     });
     return leafletLoading;
