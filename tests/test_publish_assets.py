@@ -65,5 +65,31 @@ class PublishAssets(unittest.TestCase):
         self.assertEqual(publish_assets.average_color(source), "#c86432")
 
 
+    def test_write_resized_limits_the_width_and_keeps_the_ratio(self):
+        from PIL import Image
+
+        source = self.folder / "wide.jpg"
+        Image.new("RGB", (1500, 1000), (120, 140, 160)).save(source)
+        self.assertEqual(publish_assets.write_resized(source, self.folder / "out.webp", 1200), (1200, 800))
+        self.assertEqual(image_size(self.folder / "out.webp"), (1200, 800))
+
+    def test_write_resized_never_upscales(self):
+        from PIL import Image
+
+        source = self.folder / "small.png"
+        Image.new("RGB", (600, 400), (120, 140, 160)).save(source)
+        self.assertEqual(publish_assets.write_resized(source, self.folder / "small.webp", 1200), (600, 400))
+        self.assertEqual(image_size(self.folder / "small.webp"), (600, 400))
+
+    def test_write_resized_is_upright(self):
+        from PIL import Image
+
+        source = self.folder / "turned.jpg"
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        Image.new("RGB", (1500, 1000), (120, 140, 160)).save(source, exif=exif)
+        self.assertEqual(publish_assets.write_resized(source, self.folder / "turned.webp", 1200), (1000, 1500))
+        self.assertEqual(image_size(self.folder / "turned.webp"), (1000, 1500))
+
 if __name__ == "__main__":
     unittest.main()

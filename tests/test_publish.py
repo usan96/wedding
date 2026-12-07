@@ -88,6 +88,22 @@ class PublishBundle(unittest.TestCase):
             with self.subTest(font):
                 self.assertEqual(missing, [])
 
+    @unittest.skipUnless(publish_assets.can_subset(), "fontTools not installed")
+    def test_latin_fonts_are_trimmed_to_what_the_page_uses(self):
+        for name in ("cormorant-garamond-500.woff2", "cormorant-garamond-500-italic.woff2"):
+            with self.subTest(name):
+                self.assertLess((self.bundle / "assets/fonts" / name).stat().st_size, 16_000)
+
+    @unittest.skipUnless(publish_assets.can_resize(), "Pillow not installed")
+    def test_shuttle_photo_is_resized(self):
+        if INVITATION.shuttle_photo is None:
+            self.skipTest("invitation has no shuttle_photo")
+        photo = self.bundle / "assets/shuttle-stop.webp"
+        width, height = image_size(photo)
+        self.assertLessEqual(width, 1200)
+        self.assertLess(photo.stat().st_size, 0.4 * INVITATION.shuttle_photo.stat().st_size)
+        self.assertIn(f'src="./assets/shuttle-stop.webp" alt="셔틀 탑승 장소" width="{width}" height="{height}"', self.page)
+
     def test_bundle_without_optimizers(self):
         with mock.patch.object(publish_assets, "can_resize", return_value=False), \
                 mock.patch.object(publish_assets, "can_subset", return_value=False):
@@ -100,16 +116,25 @@ class PublishBundle(unittest.TestCase):
             with self.subTest(font):
                 self.assertEqual((bundle / generator.FONT_ASSETS / font).read_bytes(),
                                  (ROOT / generator.FONT_ASSETS / font).read_bytes())
+        if INVITATION.shuttle_photo is not None:
+            copy = bundle / "assets" / f"shuttle-stop{INVITATION.shuttle_photo.suffix.lower()}"
+            self.assertEqual(copy.read_bytes(), INVITATION.shuttle_photo.read_bytes())
+            self.assertFalse((bundle / "assets/shuttle-stop.webp").exists())
         self.assertIn("사진 최적화 건너뜀 — Pillow가 없어 원본 사진을 그대로 넣었습니다.", output)
         self.assertIn("폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다.", output)
 
     def test_optimizer_failure_falls_back(self):
         with mock.patch.object(publish_assets, "can_resize", return_value=True), \
                 mock.patch.object(publish_assets, "can_subset", return_value=False), \
-                mock.patch.object(publish_assets, "write_thumbnails", side_effect=OSError("broken")):
+                mock.patch.object(publish_assets, "write_thumbnails", side_effect=OSError("broken")), \
+                mock.patch.object(publish_assets, "write_resized", side_effect=OSError("broken"), create=True):
             bundle, output = build_bundle(self.addCleanup)
         page = (bundle / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("srcset", page)
+        if INVITATION.shuttle_photo is not None:
+            copy = bundle / "assets" / f"shuttle-stop{INVITATION.shuttle_photo.suffix.lower()}"
+            self.assertEqual(copy.read_bytes(), INVITATION.shuttle_photo.read_bytes())
+            self.assertFalse((bundle / "assets/shuttle-stop.webp").exists())
         self.assertEqual(output.count("사진 최적화 건너뜀 — 썸네일을 만들지 못해 원본 사진을 그대로 넣었습니다. (broken)"), 1)
 
 

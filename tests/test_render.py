@@ -177,5 +177,21 @@ class RenderedPage(unittest.TestCase):
                          [f"{start:%Y%m%dT%H%M%SZ}/{end:%Y%m%dT%H%M%SZ}"])
 
 
+    def test_head_preloads_the_cover_lettering(self):
+        head = self.page.split("</head>")[0]
+        self.assertRegex(head, r'<link rel="preload" as="image" href="\./assets/cover-title[^"]*\.webp" fetchpriority="high">')
+
+    def test_gallery_thumbnails_yield_to_the_first_view(self):
+        tags = re.findall(r'<a class="gallery-photo"[^>]*>\s*(<img\b[^>]*>)', self.page)
+        self.assertEqual(len(tags), len(self.values["gallery_order"]))
+        for tag in tags:
+            self.assertIn('fetchpriority="low"', tag)
+            self.assertIn('loading="lazy"', tag)
+
+    def test_map_preview_loads_lazily(self):
+        tag = re.search(r'<img class="venue-map-image"[^>]*>', self.page).group(0)
+        self.assertIn('loading="lazy"', tag)
+        self.assertIn('decoding="async"', tag)
+
 if __name__ == "__main__":
     unittest.main()

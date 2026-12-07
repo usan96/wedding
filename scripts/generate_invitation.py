@@ -763,7 +763,7 @@ def render_gallery(images: Sequence[GalleryImage]) -> str:
             cells.append(
                 f'          <a class="gallery-photo" href="{url}"{style}>\n'
                 f'            <img src="{source}"{responsive} alt="{alt}" width="{full.width}" height="{full.height}"'
-                ' loading="lazy" decoding="async">\n'
+                ' loading="lazy" decoding="async" fetchpriority="low">\n'
                 '          </a>\n'
             )
         rows.append(
@@ -850,7 +850,7 @@ def render_directions(invitation, venue_map):
         '          <div class="venue-map-frame">\n'
         f'            <a class="venue-map-preview" href="{kakao_map}">\n'
         f'              <img class="venue-map-image" src="{map_url}" alt="{venue} 위치와 주변 도로"'
-        f' width="{venue_map.width}" height="{venue_map.height}">\n'
+        f' width="{venue_map.width}" height="{venue_map.height}" loading="lazy" decoding="async">\n'
         '              <span class="venue-map-hint">지도에서 위치 보기</span>\n'
         '            </a>\n'
         '            <div class="venue-map-interactive" inert role="region"\n'
@@ -1131,15 +1131,32 @@ def write_preview(output, page):
         temporary_path.unlink(missing_ok=True)
 
 
-def optimize_gallery(gallery, folder):
+class PhotoNotices:
+    """Print each kind of photo-optimizer notice at most once per bundle."""
+
+    def __init__(self):
+        self.printed = set()
+
+    def skipped(self):
+        self._once("skipped", PHOTO_SKIPPED)
+
+    def failed(self, error):
+        self._once("failed", PHOTO_FAILED.format(error))
+
+    def _once(self, kind, message):
+        if kind not in self.printed:
+            self.printed.add(kind)
+            print(message)
+
+
+def optimize_gallery(gallery, folder, notices):
     """Add thumbnails and placeholder colours to the copied gallery photos when Pillow is available."""
     if not gallery:
         return gallery
     if not publish_assets.can_resize():
-        print(PHOTO_SKIPPED)
+        notices.skipped()
         return gallery
     optimized = []
-    failed = False
     for item in gallery:
         stem = item.image.path.stem
         try:
@@ -1148,14 +1165,30 @@ def optimize_gallery(gallery, folder):
         except Exception as error:  # Any optimizer failure falls back to the plain copy.
             for partial in folder.glob(f"{stem}-*.webp"):
                 partial.unlink()
-            if not failed:
-                print(PHOTO_FAILED.format(error))
-                failed = True
+            notices.failed(error)
             optimized.append(item)
             continue
         thumbnails = tuple((item.image.path.parent / path.name, width) for path, width in made)
         optimized.append(GalleryImage(item.photo, item.image, thumbnails, color))
     return optimized
+
+
+def write_shuttle_photo(source, copy, bundle, notices):
+    """Write the shuttle photo as a resized WebP when Pillow is available, else as `copy` unchanged."""
+    if not publish_assets.can_resize():
+        notices.skipped()
+    else:
+        resized = Path("assets/shuttle-stop.webp")
+        try:
+            width, height = publish_assets.write_resized(
+                source, bundle / resized, publish_assets.SHUTTLE_PHOTO_WIDTH
+            )
+            return SizedImage(resized, width, height)
+        except Exception as error:  # Any optimizer failure falls back to the plain copy.
+            (bundle / resized).unlink(missing_ok=True)
+            notices.failed(error)
+    shutil.copyfile(source, bundle / copy.path)
+    return copy
 
 
 def write_fonts(folder, text):
@@ -1205,9 +1238,9 @@ def write_publish_bundle(invitation, output):
         "directions.map_image",
     )
     shuttle_source = invitation.shuttle_photo
-    shuttle_photo = None
+    shuttle_copy = None
     if shuttle_source is not None:
-        shuttle_photo = sized(
+        shuttle_copy = sized(
             shuttle_source, Path("assets") / f"shuttle-stop{shuttle_source.suffix.lower()}", "shuttle_photo"
         )
     share_source = invitation.share_photo
@@ -1221,7 +1254,11 @@ def write_publish_bundle(invitation, output):
             (bundle / gallery_folder).mkdir()
         for item in gallery:
             shutil.copyfile(item.photo.path, bundle / item.image.path)
-        gallery = optimize_gallery(gallery, bundle / gallery_folder)
+        notices = PhotoNotices()
+        gallery = optimize_gallery(gallery, bundle / gallery_folder, notices)
+        shuttle_photo = None
+        if shuttle_source is not None:
+            shuttle_photo = write_shuttle_photo(shuttle_source, shuttle_copy, bundle, notices)
         assets = PageAssets(
             cover, tuple(gallery), venue_map, shuttle_photo,
             inline_styles=(ROOT / "styles.css").read_text(encoding="utf-8"),
@@ -1241,8 +1278,6 @@ def write_publish_bundle(invitation, output):
         shutil.copytree(ROOT / LEAFLET_ASSETS, bundle / LEAFLET_ASSETS)
         shutil.copyfile(invitation.cover_photo, bundle / cover.path)
         shutil.copyfile(directions.map_image, bundle / venue_map.path)
-        if shuttle_photo is not None:
-            shutil.copyfile(shuttle_source, bundle / shuttle_photo.path)
         if share_image is not None:
             shutil.copyfile(share_source, bundle / share_image.path)
         shutil.copyfile(ROOT / FAVICON, bundle / FAVICON)
