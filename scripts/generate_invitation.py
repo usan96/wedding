@@ -24,6 +24,7 @@ from urllib.parse import quote, unquote, urlencode, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import publish_assets  # noqa: E402
+from calendar_event import calendar_file, event_window_utc, google_calendar_url  # noqa: E402
 from image_info import image_size  # noqa: E402
 
 
@@ -673,6 +674,8 @@ ICONS = {
         "parking": '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3a2.75 2.75 0 0 1 0 5.5h-3"/>',
         "copy": '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/>'
                 '<path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+        "calendar": '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4"/>'
+                    '<path d="M12 12.5v5M9.5 15h5"/>',
     }.items()
 }
 
@@ -988,6 +991,53 @@ def render_contacts(invitation):
     )
 
 
+def site_address():
+    return (os.environ.get("WEDDING_SITE_URL", "").strip() or DEFAULT_SITE_URL).rstrip("/") + "/"
+
+
+def venue_line(invitation):
+    return " ".join(
+        value.strip()
+        for value in (invitation.venue_name, invitation.venue_floor, invitation.venue_hall)
+        if value.strip()
+    )
+
+
+def wedding_event(invitation):
+    """Return the event's summary, location, site URL, UTC window and UID for the calendar links."""
+    site_url = site_address()
+    start, end = event_window_utc(invitation.date, invitation.time)
+    return dict(
+        summary=f"{invitation.groom_name} ♥ {invitation.bride_name} 결혼식",
+        location=f"{venue_line(invitation)}, {invitation.venue_address}",
+        details=site_url,
+        start=start,
+        end=end,
+        url=site_url,
+        uid=f"wedding-{start:%Y%m%dT%H%M%SZ}@{urlsplit(site_url).hostname}",
+    )
+
+
+def render_calendar_file(invitation):
+    return calendar_file(**wedding_event(invitation))
+
+
+def render_calendar_add(invitation):
+    event = wedding_event(invitation)
+    google_url = google_calendar_url(
+        event["summary"], event["location"], event["details"], event["start"], event["end"]
+    )
+    return (
+        '      <details class="calendar-add" data-reveal>\n'
+        f'        <summary>{ICONS["calendar"]}<span>캘린더에 추가</span></summary>\n'
+        '        <div class="calendar-add-links">\n'
+        f'          <a href="{escape(google_url)}" target="_blank" rel="noopener">Google 캘린더</a>\n'
+        '          <a href="./wedding.ics">Apple · 기타 캘린더</a>\n'
+        '        </div>\n'
+        '      </details>\n'
+    )
+
+
 def render(invitation: Invitation, assets: PageAssets) -> str:
     event_date, event_time = invitation.date, invitation.time
     weekday = "월화수목금토일"[event_date.weekday()]
@@ -1015,14 +1065,10 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
         if example_info:
             note += " · 예식 일시와 장소 등 예시 정보가 포함되어 있습니다."
         draft_note = f'      <p class="draft-note">{note}</p>\n\n'
-    venue_summary = " ".join(
-        value.strip()
-        for value in (invitation.venue_name, invitation.venue_floor, invitation.venue_hall)
-        if value.strip()
-    )
+    venue_summary = venue_line(invitation)
     photo_alt = invitation.cover_photo_alt or "웨딩 사진"
     photo_url = quote(assets.cover.path.as_posix())
-    site_url = (os.environ.get("WEDDING_SITE_URL", "").strip() or DEFAULT_SITE_URL).rstrip("/") + "/"
+    site_url = site_address()
     share_image = assets.share_image or assets.cover
 
     values = dict(
@@ -1055,6 +1101,7 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
         calendar_year=event_date.year,
         calendar_month=f"{event_date.month}월",
         calendar_rows=calendar_rows(event_date),
+        calendar_add=render_calendar_add(invitation),
         gallery=render_gallery(assets.gallery),
         parents=render_parents(invitation),
         venue_summary=escape(venue_summary),
@@ -1073,7 +1120,7 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
 
 def write_preview(output, page):
     temporary = NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=output.parent, suffix=".tmp", delete=False
+        mode="w", encoding="utf-8", newline="", dir=output.parent, suffix=".tmp", delete=False
     )
     temporary_path = Path(temporary.name)
     try:
@@ -1182,6 +1229,7 @@ def write_publish_bundle(invitation, output):
         )
         page = render(invitation, assets)
         (bundle / "index.html").write_text(page, encoding="utf-8")
+        (bundle / "wedding.ics").write_bytes(render_calendar_file(invitation).encode("utf-8"))
         shutil.copyfile(ROOT / "invitation.js", bundle / "invitation.js")
         paper_texture = Path("assets/paper-texture.png")
         shutil.copyfile(ROOT / paper_texture, bundle / paper_texture)
@@ -1210,6 +1258,7 @@ def main():
         if args.publish_dir is None:
             output = ROOT / "index.html"
             write_preview(output, render(invitation, preview_assets(invitation)))
+            write_preview(ROOT / "wedding.ics", render_calendar_file(invitation))
         else:
             output = args.publish_dir.absolute()
             write_publish_bundle(invitation, output)

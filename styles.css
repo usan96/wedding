@@ -422,6 +422,39 @@ button, summary { cursor: pointer; }
   fill: #e77ca1;
 }
 
+/* Add to calendar: a quiet line under the countdown that opens two equal pills. */
+.calendar-add { margin-top: 20px; }
+
+.calendar-add > summary {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-inline: auto;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.calendar-add > summary svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--red);
+}
+
+.calendar-add > summary:hover { color: var(--ink); }
+
+.calendar-add-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 320px;
+  margin: 8px auto 0;
+}
+
 .gallery { padding: var(--section-gap) 0 0; }
 
 /* Gallery: a full-bleed contact sheet. Rows of three or two 3:4 cells, landscape photos across a row. */
@@ -688,7 +721,7 @@ button, summary { cursor: pointer; }
   margin-top: 16px;
 }
 
-.directions-link {
+.directions-link, .calendar-add-links a {
   display: grid;
   min-height: 48px;
   place-items: center;
@@ -702,7 +735,8 @@ button, summary { cursor: pointer; }
   transition: border-color 200ms ease, background-color 200ms ease;
 }
 
-.directions-link:is(:hover, :focus-visible) {
+.directions-link:is(:hover, :focus-visible),
+.calendar-add-links a:is(:hover, :focus-visible) {
   border-color: rgb(191 16 18 / 40%);
   background: rgb(247 235 235 / 50%);
 }
@@ -746,7 +780,8 @@ button, summary { cursor: pointer; }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 
-:is(.transport-details, .contact-card) > summary::after {
+:is(.transport-details, .contact-card) > summary::after,
+.calendar-add > summary::after {
   flex: 0 0 8px;
   height: 8px;
   border: solid var(--muted);
@@ -756,7 +791,8 @@ summary::-webkit-details-marker { display: none; }
   transition: transform 260ms var(--ease-out);
 }
 
-:is(.transport-details, .contact-card)[open]:not(.is-closing) > summary::after {
+:is(.transport-details, .contact-card)[open]:not(.is-closing) > summary::after,
+.calendar-add[open] > summary::after {
   transform: translateY(2px) rotate(225deg);
 }
 
@@ -981,6 +1017,7 @@ summary::-webkit-details-marker { display: none; }
   }
 
   :is(.transport-details, .contact-card) > summary::after,
+  .calendar-add > summary::after,
   .gallery-photo img,
   .toast { transition: none; }
 }
@@ -990,6 +1027,7 @@ summary::-webkit-details-marker { display: none; }
   .greeting-message { font-size: 0.9375rem; }
   .calendar-card { padding-inline: 20px; }
   .wedding-status { font-size: 0.9375rem; }
+  .calendar-add-links a { padding-inline: 4px; font-size: 0.875rem; }
   .transport-description { padding-inline: 16px; }
   .shuttle-photo { margin-inline: 16px; }
 }

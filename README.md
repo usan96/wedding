@@ -40,6 +40,12 @@
 
 아래 생성 명령으로 사진과 순서를 미리 봅니다. 게시 명령은 표지와 갤러리에 표시할 사진을 게시 번들에 담습니다.
 
+## 캘린더에 추가
+
+예식 일정의 카운트다운 아래 ‘캘린더에 추가’를 누르면 두 링크가 나옵니다. ‘Google 캘린더’는 일정이 채워진 Google 캘린더 화면을 열고, ‘Apple · 기타 캘린더’는 `index.html` 옆에 함께 생성되는 일정 파일 `wedding.ics`를 엽니다. 일정에는 `date`, `time`의 한국 시간, 신랑·신부 이름, 예식장과 주소, 청첩장 주소가 들어갑니다.
+
+일정 길이는 90분입니다. 바꾸려면 [scripts/calendar_event.py](scripts/calendar_event.py)의 `CEREMONY_MINUTES` 값을 고친 뒤 다시 생성합니다.
+
 ## 오시는 길 설정
 
 `directions`에 도로명 주소와 대조한 위도 `latitude`와 경도 `longitude`, `assets/` 아래의 대표 지도 `map_image`, 네이버 지도 장소 상세 링크 `naver_place_url`을 입력합니다. 대표 지도는 PNG 또는 WebP를 사용합니다. 카카오맵 길찾기 링크는 예식장 이름과 좌표에서 생성합니다.

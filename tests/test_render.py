@@ -6,10 +6,11 @@ from dataclasses import replace
 from html import escape, unescape
 from pathlib import Path
 from unittest import mock
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 from support import ROOT, generator
 from image_info import image_size
+from calendar_event import event_window_utc
 
 
 class RenderedPage(unittest.TestCase):
@@ -166,6 +167,14 @@ class RenderedPage(unittest.TestCase):
 
     def test_page_has_one_toast(self):
         self.assertEqual(self.page.count('class="toast"'), 1)
+
+    def test_page_offers_to_add_the_wedding_to_a_calendar(self):
+        self.assertEqual(self.page.count('<details class="calendar-add"'), 1)
+        self.assertIn('href="./wedding.ics"', self.page)
+        google = re.search(r'<a href="(https://calendar\.google\.com/[^"]+)"', self.page).group(1)
+        start, end = event_window_utc(self.invitation.date, self.invitation.time)
+        self.assertEqual(parse_qs(urlsplit(unescape(google)).query)["dates"],
+                         [f"{start:%Y%m%dT%H%M%SZ}/{end:%Y%m%dT%H%M%SZ}"])
 
 
 if __name__ == "__main__":

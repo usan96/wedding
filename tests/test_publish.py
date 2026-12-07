@@ -42,6 +42,10 @@ class PublishBundle(unittest.TestCase):
                          (ROOT / "assets/favicon.svg").read_bytes())
         self.assertRegex(self.page, r'<meta property="og:image" content="[^"]*/assets/share\.jpg">')
 
+    def test_bundle_has_a_calendar_file(self):
+        text = (self.bundle / "wedding.ics").read_text(encoding="utf-8").replace("\r\n ", "")
+        self.assertIn(f"SUMMARY:{INVITATION.groom_name} ♥ {INVITATION.bride_name}", text)
+
     def test_bundle_keeps_full_gallery_photos(self):
         for number, photo in enumerate(INVITATION.gallery_photos, start=1):
             copy = self.bundle / "assets/gallery" / f"{number:03d}{photo.path.suffix.lower()}"
