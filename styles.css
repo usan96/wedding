@@ -4,18 +4,47 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Gowun Batang";
+  src: url("./assets/fonts/gowun-batang.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("./assets/fonts/cormorant-garamond-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("./assets/fonts/cormorant-garamond-500-italic.woff2") format("woff2");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   --paper: #fdfdfd;
   --paper-texture: url("./assets/paper-texture.png");
-  --surround: #f8fbff;
-  --ink: #48464a;
+  --surround: #f4f1ee;
+  --ink: #3a373a;
   --muted: #747177;
   --red: #bf1012;
   --deep-red: #ad0000;
   --blush: #f7ebeb;
-  --line: #eae9eb;
+  --line: #e8e3e3;
+  --card-line: #ded6d8;
   --gutter: 24px;
-  font: 100% / 1.5 "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --section-gap: 96px;
+  --radius: 12px;
+  --font-sans: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-serif: "Gowun Batang", "Apple SD Gothic Neo", "Nanum Myeongjo", serif;
+  --font-latin: "Cormorant Garamond", "Gowun Batang", Georgia, serif;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  font: 100% / 1.5 var(--font-sans);
   color: var(--ink);
   background: var(--surround);
 }
@@ -41,16 +70,22 @@ button, summary { cursor: pointer; }
 }
 
 .invitation {
-  width: min(100%, 390px);
+  width: min(100%, 480px);
   min-height: 100vh;
   margin-inline: auto;
   container-type: inline-size;
   background: var(--paper) var(--paper-texture);
-  box-shadow: 0 7px 40px rgb(30 42 62 / 9%);
+  box-shadow: 0 7px 40px rgb(40 30 30 / 8%);
   text-align: center;
   -webkit-text-stroke: 0.13px;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+/* The faint stroke thickens the sans text only; serif and Latin text stay crisp. */
+.section-label, .cover-date, .family strong, .greeting-message,
+.event-date, .event-venue, .closing-date {
+  -webkit-text-stroke: 0;
 }
 
 .draft-note {
@@ -61,15 +96,19 @@ button, summary { cursor: pointer; }
 
 .cover {
   position: relative;
-  aspect-ratio: 390 / 748;
+  height: 100vh;
+  height: clamp(560px, 100svh, 880px);
   background: #fff var(--paper-texture);
 }
 
 .portrait,
+.portrait::before,
 .portrait::after {
   position: absolute;
   inset: 0;
 }
+
+.portrait { overflow: hidden; }
 
 .portrait img {
   width: 100%;
@@ -92,11 +131,13 @@ button, summary { cursor: pointer; }
 
 .cover-details {
   position: absolute;
-  inset: auto 0 5.8%;
-  padding-inline: 12px;
+  z-index: 2;
+  inset: auto 0 0;
+  padding: 0 12px 14px;
 }
 
 .cover-lettering {
+  width: calc(min(100vw, 480px) * 0.7077 * var(--cover-title-scale, 1));
   width: calc(70.77cqw * var(--cover-title-scale, 1));
   height: auto;
   margin-inline: auto;
@@ -112,6 +153,17 @@ button, summary { cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The photo is painted at once; a paper veil lifts off it while it settles. */
+  .portrait::before {
+    z-index: 1;
+    content: "";
+    background: var(--paper) var(--paper-texture);
+    animation: cover-unveil 1.4s var(--ease-out) both;
+    pointer-events: none;
+  }
+
+  .portrait img { animation: cover-settle 2.4s var(--ease-out) both; }
+
   .cover-lettering image { mask: url(#cover-ink); }
 
   .cover-lettering path {
@@ -134,86 +186,174 @@ button, summary { cursor: pointer; }
   to { opacity: 1; }
 }
 
+@keyframes cover-unveil {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
+@keyframes cover-settle {
+  from { transform: scale(1.045); }
+  to { transform: none; }
+}
+
 .cover-date {
   margin-top: 10px;
-  font-size: clamp(0.875rem, 4.6cqw, 1.125rem);
-  letter-spacing: 0.035em;
-  white-space: nowrap;
+  /* The trailing letter space is given back so the line sits optically centred. */
+  margin-right: -0.14em;
+  font: 500 1.0625rem / 1.4 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.14em;
 }
 
-.section { padding-inline: var(--gutter); }
+.cover-cue {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 1px;
+  height: 24px;
+  margin: 14px auto 0;
+  background: rgb(191 16 18 / 40%);
+}
 
-.section h2 {
+@media (prefers-reduced-motion: no-preference) {
+  .cover-cue { animation: cover-cue-in 1.2s var(--ease-out) 3.2s both; }
+
+  .cover-cue::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(180deg, transparent, var(--red) 50%, transparent);
+    transform: translateY(-100%);
+    animation: cover-cue-shimmer 2.8s ease-in-out 3.6s 4;
+  }
+}
+
+@keyframes cover-cue-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cover-cue-shimmer {
+  0% { transform: translateY(-100%); }
+  60%, 100% { transform: translateY(100%); }
+}
+
+/* Section rhythm: an ink line drawn down from the top, the section name, then the content. */
+.section {
+  padding-top: var(--section-gap);
+  padding-inline: var(--gutter);
+}
+
+.ink-line {
+  display: block;
+  width: 1px;
+  height: 44px;
+  margin: 0 auto 20px;
+  background: rgb(191 16 18 / 40%);
+  transform-origin: top;
+}
+
+.section-label {
   color: var(--red);
-  font-size: 1.375rem;
-  font-weight: 400;
-  line-height: 1.5;
+  font: 400 1.375rem / 1.4 var(--font-serif);
 }
 
-.greeting { padding-top: 68px; }
+.section-label[lang="en"] {
+  font: italic 500 1.875rem / 1.2 var(--font-latin);
+}
+
+.greeting { padding-top: 88px; }
+
 .family {
-  margin-top: 30px;
-  line-height: 2.5;
+  display: grid;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 28px;
+}
+
+.family p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.9em;
+  line-height: 1.9;
+}
+
+.family-relation {
   color: var(--muted);
+  font: 0.9375rem var(--font-sans);
 }
 
 .family strong {
-  display: inline-block;
-  margin-inline-start: 0.65em;
   color: var(--ink);
-  font-weight: 400;
+  font: 400 1.125rem var(--font-serif);
 }
 
 .greeting-message {
-  margin-top: 34px;
-  line-height: 2.48;
+  margin-top: 40px;
+  font: 400 1rem / 2.3 var(--font-serif);
 }
 
-.schedule { padding-top: 114px; }
-.event-date { margin-top: 13px; }
+.greeting-message span {
+  display: block;
+  text-wrap: balance;
+}
 
+.event-date, .event-venue {
+  font: 400 1.0625rem / 1.7 var(--font-serif);
+}
+
+.event-date { margin-top: 28px; }
+
+/* Date: the calendar card is the anchor of the section; numerals sit on one clean grid. */
 .calendar-card {
-  margin-top: 35px;
-  padding: 24px 29px 38px;
-  border-radius: 11px;
+  margin-top: 28px;
+  padding: 26px 26px 30px;
+  border-radius: 14px;
   background: var(--blush);
 }
 
 .calendar {
-  width: calc(100% + 22px);
-  margin-inline: -11px;
+  width: calc(100% + 12px);
+  margin-inline: -6px;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .calendar caption {
   position: relative;
-  height: 57px;
+  padding-bottom: 16px;
   color: #b74749;
-  font-size: 1.5625rem;
+  font: 400 1.5rem / 1.3 var(--font-serif);
+  -webkit-text-stroke: 0;
 }
 
 .calendar caption::after {
   position: absolute;
-  inset: auto 11px 0;
+  inset: auto 6px 0;
   height: 1px;
-  background: #d98484;
+  background: rgb(191 16 18 / 20%);
   content: "";
 }
 
 .calendar th, .calendar td {
-  height: 43.6px;
+  height: 44px;
   padding: 0;
   font-weight: 400;
   text-align: center;
+  vertical-align: middle;
 }
 
 .calendar th {
-  height: 50.6px;
-  padding-top: 13px;
-  vertical-align: middle;
+  height: 52px;
+  padding-top: 8px;
+  font-size: 0.8125rem;
+}
+
+.calendar td {
+  font: 500 1.125rem / 1 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-text-stroke: 0;
 }
 
 .calendar :is(th, td):first-child,
@@ -223,37 +363,54 @@ button, summary { cursor: pointer; }
 .wedding-day {
   display: inline-grid;
   place-items: center;
-  width: min(2.125rem, 100%);
-  aspect-ratio: 1;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--deep-red);
   color: #fff;
-  font-weight: 700;
+  vertical-align: middle;
 }
 
 .countdown {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 20px;
-  padding: 17px 7px 0;
-  border-top: 1px solid #d98484;
-  font-variant-numeric: tabular-nums;
+  margin-top: 18px;
+  padding-top: 22px;
+  border-top: 1px solid rgb(191 16 18 / 20%);
 }
 
 .countdown div { position: relative; }
 .countdown div + div::before {
   position: absolute;
-  bottom: 4px;
+  bottom: 0.5rem;
   left: 0;
-  transform: translateX(-50%);
+  color: rgb(173 0 0 / 45%);
   content: ":";
-  font-size: 1.2rem;
+  font: 500 1.375rem / 1 var(--font-latin);
+  transform: translateX(-50%);
 }
 
-.countdown dt { color: #a8484b; }
-.countdown dd { font-size: clamp(1.1875rem, 6.4cqw, 1.5625rem); }
+.countdown dt {
+  color: #a8484b;
+  font: italic 500 0.875rem / 1.2 var(--font-latin);
+  letter-spacing: 0.04em;
+  -webkit-text-stroke: 0;
+}
 
-.wedding-status { margin-top: 24px; }
+.countdown dd {
+  margin-top: 4px;
+  font: 500 1.75rem / 1.2 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  -webkit-text-stroke: 0;
+}
+
+.wedding-status {
+  margin-top: 28px;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+
+.wedding-status-tail { white-space: nowrap; }
 .wedding-status strong { color: var(--red); font-weight: 400; }
 .heart {
   display: inline-block;
@@ -264,28 +421,76 @@ button, summary { cursor: pointer; }
   fill: #e77ca1;
 }
 
-.gallery { padding: 117px 0 0; }
+/* Add to calendar: a quiet line under the countdown that opens two equal pills. */
+.calendar-add { margin-top: 20px; }
 
-.gallery h2 { margin-bottom: 34px; }
+.calendar-add > summary {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-inline: auto;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.calendar-add > summary svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--red);
+}
+
+.calendar-add > summary:hover { color: var(--ink); }
+
+.calendar-add-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 320px;
+  margin: 8px auto 0;
+}
+
+.gallery { padding: var(--section-gap) 0 0; }
+
+/* Gallery: a full-bleed contact sheet. Rows of three or two 3:4 cells, landscape photos across a row. */
 .gallery-photos {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 5px;
+  gap: 3px;
+  margin-top: 28px;
+}
+
+.gallery-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
 }
 
 .gallery-photo {
   display: block;
-  grid-column: span 2;
-  aspect-ratio: 0.95;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  background-color: #ebe6e3;
+  cursor: zoom-in;
 }
 
-.gallery-photo--wide { grid-column: span 3; }
+.gallery-row--wide .gallery-photo { aspect-ratio: 3 / 2; }
+.gallery-row--single .gallery-photo { aspect-ratio: 4 / 5; }
 
 .gallery-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 35%;
+  transition: opacity 500ms var(--ease-out);
 }
+
+/* Set by invitation.js only, and cleared on load or error, so a photo is never left hidden. */
+.gallery-photo img.is-waiting { opacity: 0; }
 
 .gallery-photo:focus-visible { outline-offset: -3px; }
 .gallery-hint {
@@ -294,44 +499,80 @@ button, summary { cursor: pointer; }
   font-size: 0.9375rem;
 }
 
+/* Viewer: the whole screen, with quiet chrome above and below the photo. */
 .gallery-dialog {
   position: fixed;
   inset: 0;
-  width: min(100%, 54rem);
-  max-width: 100%;
-  max-height: 100%;
-  margin: auto;
-  padding: 12px;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
   border: 0;
   background: transparent;
   color: #fff;
 }
 
-.gallery-dialog::backdrop { background: rgb(20 17 19 / 94%); }
-.gallery-dialog-content { position: relative; padding-top: 48px; }
+.gallery-dialog::backdrop { background: rgb(18 16 17 / 98%); }
+
+.gallery-dialog-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  padding:
+    env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* The page behind never scrolls under the viewer; only the stage keeps pinch zoom. */
+.gallery-bar, .gallery-controls { touch-action: none; }
+
+.gallery-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 0 20px;
+}
+
+.gallery-position {
+  color: rgb(255 255 255 / 78%);
+  font: 500 1.0625rem / 1 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.08em;
+  -webkit-text-stroke: 0;
+}
 
 .gallery-stage {
   display: grid;
-  min-height: min(48vh, 420px);
+  min-height: 0;
   place-items: center;
+  padding: 4px 0;
+  touch-action: pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .gallery-full-photo {
   width: auto;
+  max-width: 100%;
   height: auto;
-  max-height: 72vh;
-  max-height: 72dvh;
+  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
   object-fit: contain;
+  -webkit-user-drag: none;
 }
 
+.gallery-message { color: rgb(255 255 255 / 72%); }
 .gallery-message:empty { display: none; }
 
 .gallery-controls {
   display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 20px;
-  margin-top: 8px;
+  gap: 32px;
+  padding: 8px 0 20px;
 }
 
 .gallery-close, .gallery-controls button {
@@ -340,16 +581,16 @@ button, summary { cursor: pointer; }
   height: 44px;
   place-items: center;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 35%);
+  border: 1px solid rgb(255 255 255 / 28%);
   border-radius: 50%;
   background: transparent;
-  color: #fff;
+  color: rgb(255 255 255 / 88%);
 }
 
-.gallery-close { position: absolute; top: 0; right: 0; }
+.gallery-close { border-color: transparent; }
 .gallery-close::before, .gallery-close::after {
   grid-area: 1 / 1;
-  width: 17px;
+  width: 18px;
   height: 1.5px;
   background: currentColor;
   content: "";
@@ -369,56 +610,63 @@ button, summary { cursor: pointer; }
 .gallery-controls button:last-child::before { transform: translateX(-2px) rotate(-45deg); }
 .gallery-dialog :focus-visible { outline-color: white; }
 
-.location { padding-top: 144px; }
-.event-venue { margin-top: 34px; }
-.address-line {
-  position: relative;
-  display: flex;
-  min-height: 29px;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  font-size: 0.9375rem;
+@media (hover: hover) {
+  .gallery-close:hover, .gallery-controls button:hover { border-color: rgb(255 255 255 / 55%); color: #fff; }
 }
 
+/* Location: venue, address, map, three equal direction buttons, then the transport panels. */
+.event-venue { margin-top: 28px; }
+
+.address-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.venue-address { text-wrap: balance; }
+.address-tail { display: inline-block; }
+
 .address-copy {
-  position: relative;
   display: grid;
-  flex: 0 0 23px;
-  height: 29px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  /* The 44px target reaches past the glyph; the icon itself sits 6px after the address. */
+  margin: 0 -13px 0 -7px;
   place-items: center;
   padding: 0;
   border: 0;
+  border-radius: 50%;
   background: transparent;
-  color: #76747b;
+  color: var(--muted);
 }
 
-.address-copy::after { position: absolute; inset: -7.5px -9px; content: ""; }
-.address-copy svg { width: 16px; }
-.address-status:not(:empty) {
-  position: absolute;
-  z-index: 12;
-  top: calc(100% + 4px);
-  padding: 5px 11px;
-  border-radius: 20px;
-  background: #514c50;
-  color: #fff;
-  font-size: 0.8125rem;
+.address-copy svg { width: 18px; height: 18px; }
+.address-copy:is(:hover, :focus-visible) { color: var(--deep-red); }
+.address-copy:focus-visible { outline-offset: -4px; }
+.address-status:empty { display: none; }
+.address-status {
+  flex: 0 0 100%;
+  margin-top: 4px;
+  font-size: 0.875rem;
 }
 
 .venue-map {
   position: relative;
-  margin: 18px 8px 0;
+  margin-top: 24px;
 }
 
 .venue-map-frame {
   position: relative;
   overflow: hidden;
   aspect-ratio: 326 / 235;
-  border: 2px solid #fff;
-  border-radius: 11px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
   background: #edefe9;
-  box-shadow: 0 2px 5px rgb(24 24 20 / 25%);
 }
 
 .venue-map-preview, .venue-map-image, .venue-map-interactive, .venue-map-naver {
@@ -435,13 +683,13 @@ button, summary { cursor: pointer; }
 .venue-map-hint {
   position: absolute;
   z-index: 500;
-  bottom: 10px;
+  bottom: 12px;
   left: 50%;
   width: max-content;
-  max-width: calc(100% - 18px);
-  padding: 5px 11px;
-  border-radius: 30px;
-  background: rgb(62 62 48 / 76%);
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(58 55 58 / 78%);
   color: #fff;
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -455,208 +703,288 @@ button, summary { cursor: pointer; }
 
 .venue-map[data-map-provider="openstreetmap"] figcaption {
   position: absolute;
-  right: 3px;
-  bottom: 2px;
+  right: 1px;
+  bottom: 1px;
   z-index: 501;
   display: block;
-  padding: 0 3px;
+  padding: 0 4px;
+  border-radius: 0 0 13px;
   background: #fffe;
   font-size: 0.625rem;
 }
 
 .directions-actions {
-  display: flex;
-  width: min(100%, 285px);
-  margin: 22px auto 0;
-  border-radius: 30px;
-}
-
-.directions-link {
-  position: relative;
   display: grid;
-  flex: 1 0 0;
-  min-width: 44px;
-  min-height: 44px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.directions-link, .calendar-add-links a {
+  display: grid;
+  min-height: 48px;
   place-items: center;
-  padding: 4px;
-  border-radius: 26px;
-  font-size: 0.875rem;
+  padding: 4px 8px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 50%);
+  font-size: 0.9375rem;
+  line-height: 1.3;
   text-decoration: none;
+  transition: border-color 200ms ease, background-color 200ms ease;
 }
 
-.directions-link + .directions-link::before {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 1px;
-  height: 11px;
-  background: #dedce1;
-  content: "";
-  transform: translateY(-50%);
+.directions-link:is(:hover, :focus-visible),
+.calendar-add-links a:is(:hover, :focus-visible) {
+  border-color: rgb(191 16 18 / 40%);
+  background: rgb(247 235 235 / 50%);
 }
 
-.directions-link:is(:hover, :focus-visible) { background: var(--blush); }
 .directions-notice { display: none; margin-top: 8px; }
 .directions-notice:target { display: block; }
 
+/* Panels: hairline cards with an icon, the label and a chevron on one centre line. */
 .transport, .contact-panels {
   display: grid;
   gap: 10px;
-  margin-top: 19px;
+  margin-top: 28px;
   text-align: start;
 }
 
-.transport-details, .contact-card { border-radius: 5px; }
-
-.directions-actions, .transport-details, .contact-card {
-  border: 1px solid #91848a;
+.transport-details, .contact-card {
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 50%);
 }
 
 :is(.transport-details, .contact-card) > summary {
   display: flex;
-  min-height: 58px;
+  min-height: 56px;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  padding: 12px 20px 12px 16px;
+  padding: 8px 20px 8px 16px;
+  border-radius: inherit;
+  font-size: 1rem;
+}
+
+:is(.transport-details, .contact-card) > summary > span { flex: 1; }
+
+.transport-details > summary svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
 }
 
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 
-:is(.transport-details, .contact-card) > summary::after {
-  flex: 0 0 11px;
-  height: 11px;
-  margin-right: 1px;
-  border: solid #89878b;
+:is(.transport-details, .contact-card) > summary::after,
+.calendar-add > summary::after {
+  flex: 0 0 8px;
+  height: 8px;
+  border: solid var(--muted);
   border-width: 0 1.5px 1.5px 0;
   content: "";
-  transform: translateY(-3px) rotate(45deg);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 260ms var(--ease-out);
 }
 
-:is(.transport-details, .contact-card)[open] > summary::after {
-  transform: translateY(3px) rotate(225deg);
+:is(.transport-details, .contact-card)[open]:not(.is-closing) > summary::after,
+.calendar-add[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
 }
+
+:is(.transport-details, .contact-card) > summary:focus-visible { outline-offset: -2px; }
 
 .transport-description {
-  padding: 0 16px 15px;
+  padding: 2px 20px 18px 48px;
+  font-size: 0.9375rem;
+  line-height: 1.75;
   white-space: pre-line;
 }
 
-.shuttle-photo { margin: 0 16px 16px; }
+.shuttle-photo { margin: -4px 20px 18px 48px; }
 .shuttle-photo summary {
-  display: list-item;
+  display: inline-flex;
   min-height: 44px;
-  padding: 10px 0;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
   text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
-.shuttle-photo img { width: 100%; height: auto; border-radius: 4px; }
+.shuttle-photo summary:focus-visible { outline-offset: 0; }
+.shuttle-photo img { width: 100%; height: auto; margin-top: 4px; border-radius: 8px; }
 
-.contacts { padding-top: 125px; }
-.contact-panels { margin-top: 24px; }
-.contact-content { padding: 0 16px 15px; }
+/* Accounts: the number is the one thing guests need, so it gets room and a clear copy button. */
+.contact-panels { margin-top: 32px; }
+.contact-content { padding: 0 16px 16px; }
 
-.contact-link { display: inline-block; padding-block: 9px; }
+.contact-link { display: inline-flex; min-height: 44px; align-items: center; padding-block: 9px; }
 .account-holder {
-  margin-bottom: 9px;
-  font-size: 1.0625rem;
+  margin-bottom: 10px;
+  font-size: 1rem;
 }
 
 .account-holder span {
-  margin-right: 5px;
+  margin-right: 6px;
   color: var(--muted);
   font-size: 0.9375rem;
 }
 
+/* With enlarged text the copy button moves below the number instead of out of the row. */
 .account-row {
   display: flex;
-  min-height: 44px;
+  flex-wrap: wrap;
+  min-height: 56px;
   align-items: center;
   justify-content: space-between;
-  padding-left: 12px;
-  overflow-wrap: anywhere;
-  border-radius: 5px;
-  background: #f2dada;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 10px;
+  background: var(--blush);
+}
+
+/* Starts from no width, so the row only breaks when the number itself and the button cannot share a line. */
+.account-row p {
+  flex: 1 1 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.account-number {
+  color: var(--ink);
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
-.account-row p { padding-block: 8px; }
 .account-copy {
-  display: grid;
-  flex: 0 0 44px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-width: 44px;
   min-height: 44px;
-  place-items: center;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: #775e65;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 14px 0 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+  transition: border-color 200ms ease, color 200ms ease;
 }
 
-.account-copy:is(:hover, :focus-visible) { background: #ebcacc; }
+.account-copy:is(:hover, :focus-visible) {
+  border-color: rgb(191 16 18 / 40%);
+  color: var(--deep-red);
+}
+
+/* The same copy glyph as the address button (ICONS["copy"]), drawn as a mask in currentColor. */
 .account-copy-icon {
-  position: relative;
-  width: 17px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  -webkit-mask: var(--icon-copy) center / contain no-repeat;
+  mask: var(--icon-copy) center / contain no-repeat;
+  --icon-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8.5' y='8.5' width='11' height='11' rx='2'/%3E%3Cpath d='M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5'/%3E%3C/svg%3E");
 }
 
-.account-copy-icon::before,
-.account-copy-icon::after {
-  position: absolute;
-  width: 11px;
-  height: 14px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  content: "";
-}
-
-.account-copy-icon::before { inset: 0 auto auto 0; }
-.account-copy-icon::after {
-  inset: auto 0 0 auto;
-  background: #f2dada;
-}
-
-.account-copy:is(:hover, :focus-visible) .account-copy-icon::after { background: #ebcacc; }
 .account-status:not(:empty) {
-  margin-top: 7px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
 .contacts-message {
-  margin-top: 26px;
+  margin-top: 28px;
   font-size: 0.9375rem;
-  line-height: 1.25;
+  line-height: 1.85;
 }
 
-.contacts-message + .contacts-message { margin-top: 21px; }
+.contacts-message + .contacts-message { margin-top: 16px; }
 
-.share {
-  padding: 169px var(--gutter) 38px;
+/* Toast: copy and share results, shown briefly at the bottom of the screen. It sits outside the column
+   (a container-query container would hold it on older engines), so it limits its own width. */
+.toast {
+  position: fixed;
+  z-index: 1000;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: min(calc(100vw - 32px), 448px);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgb(58 55 58 / 92%);
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+  -webkit-text-stroke: 0.13px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 200ms ease, transform 200ms var(--ease-out);
+  pointer-events: none;
 }
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Closing: the lettering once more, the date, and a way to pass the invitation on. */
+.closing {
+  margin-top: 112px;
+  padding: 0 var(--gutter) calc(56px + env(safe-area-inset-bottom));
+}
+
+.closing-mark {
+  width: min(46%, 210px);
+  height: auto;
+  margin-inline: auto;
+}
+
+.closing-date {
+  margin-top: 18px;
+  margin-right: -0.18em;
+  color: var(--muted);
+  font: 500 0.9375rem / 1.4 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.18em;
+}
+
+.share { margin-top: 40px; }
 
 .share-button {
-  display: inline-grid;
-  justify-items: center;
-  gap: 7px;
-  padding: 0;
-  border: 0;
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 28px 0 24px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
   background: transparent;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  transition: border-color 200ms ease, background-color 200ms ease;
 }
 
-.share-icon {
-  display: grid;
-  width: 58px;
-  height: 58px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f1f2f4;
-  color: #6c778a;
+.share-button:is(:hover, :focus-visible) {
+  border-color: rgb(191 16 18 / 40%);
+  background: rgb(247 235 235 / 50%);
 }
 
-.share-icon svg { width: 23px; }
+.share-icon { display: block; color: var(--red); }
+.share-icon svg { width: 18px; height: 18px; }
 .share-status:not(:empty), .share-link:not([hidden]) { margin-top: 12px; }
 .share-link:not([hidden]) { display: grid; gap: 5px; }
 .share-link input {
@@ -666,8 +994,76 @@ summary::-webkit-details-marker { display: none; }
   border-radius: 4px;
 }
 
+/* Reveal: hidden only once invitation.js has confirmed it can reveal them again. */
+.has-reveal [data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 800ms var(--ease-out),
+    transform 800ms var(--ease-out);
+  transition-delay: calc(min(var(--reveal-order, 0), 3) * 90ms);
+}
+
+.has-reveal [data-reveal="fade"] { transform: none; }
+
+.has-reveal [data-reveal="line"] {
+  opacity: 1;
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 700ms var(--ease-out);
+}
+
+.has-reveal [data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-reveal [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  :is(.transport-details, .contact-card) > summary::after,
+  .calendar-add > summary::after,
+  .gallery-photo img,
+  .toast { transition: none; }
+}
+
 @media (max-width: 350px) {
   :root { --gutter: 18px; }
-  .calendar-card { padding-inline: 22px; }
+  .greeting-message { font-size: 0.9375rem; }
+  .calendar-card { padding-inline: 20px; }
   .wedding-status { font-size: 0.9375rem; }
+  .calendar-add-links a { padding-inline: 4px; font-size: 0.875rem; }
+  .transport-description { padding-inline: 16px; }
+  .shuttle-photo { margin-inline: 16px; }
+}
+
+/* Desktop: the column floats over a soft, blurred echo of the cover photo. */
+@media (min-width: 768px) {
+  body::before {
+    position: fixed;
+    inset: -96px;
+    z-index: -1;
+    content: "";
+    background: var(--cover-photo) center / cover no-repeat;
+    filter: blur(48px) saturate(0.85);
+    opacity: 0.55;
+  }
+
+  .invitation { box-shadow: 0 10px 60px rgb(40 30 30 / 12%); }
+}
+
+/* Print and "save as PDF": everything is shown at once, without the cover's veil or scroll cue. */
+@media print {
+  .has-reveal [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .portrait::before { content: none; }
+  .cover-cue { display: none; }
 }

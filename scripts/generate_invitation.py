@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, time
 from html import escape
@@ -19,6 +20,12 @@ from posixpath import normpath
 from string import Template
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.parse import quote, unquote, urlencode, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import publish_assets  # noqa: E402
+from calendar_event import calendar_file, event_window_utc, google_calendar_url  # noqa: E402
+from image_info import image_size  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -47,7 +54,7 @@ INPUT_FIELDS = {
     *REQUIRED_TEXT_FIELDS, *OPTIONAL_TEXT_FIELDS,
     "status", "date", "time", "directions", "directions_url", "cover_photo", "gallery_photos",
     "background_color", "groom_account", "bride_account", "shuttle_photo", "gallery_order",
-    "cover_title_font", "cover_title_scale", "cover_title_bold",
+    "cover_title_font", "cover_title_scale", "cover_title_bold", "share_photo",
 }
 ACCOUNT_FIELDS = ("bank", "number", "holder")
 DIRECTIONS_FIELDS = {"latitude", "longitude", "map_image", "naver_place_url", "tmap_place_url"}
@@ -55,15 +62,30 @@ NAVER_PLACE_HOSTS = {"map.naver.com", "m.map.naver.com", "m.place.naver.com", "n
 TMAP_PLACE_HOSTS = {"tmap.life", "poi.tmobiweb.com"}
 LEAFLET_ASSETS = Path("vendor/leaflet")
 FONT_ASSETS = Path("assets/fonts")
-INVITATION_FONTS = ("gowun-dodum.woff2", "gowun-dodum-OFL.txt")
+INVITATION_FONTS = (
+    "gowun-dodum.woff2",
+    "gowun-dodum-OFL.txt",
+    "gowun-batang.woff2",
+    "cormorant-garamond-500.woff2",
+    "cormorant-garamond-500-italic.woff2",
+    "gowun-batang-OFL.txt",
+    "cormorant-garamond-OFL.txt",
+)
 DEFAULT_COVER_TITLE_FONT = "qillsey-einstein"
 COVER_TITLE_IMAGES = {
     "blacksword": Path("assets/cover-title-blacksword.webp"),
     "qillsey-einstein": Path("assets/cover-title.webp"),
 }
-LEAFLET_TAGS = (
-    '  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">\n'
-    '  <script src="./vendor/leaflet/leaflet.js" defer></script>\n'
+SHARE_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+FAVICON = Path("assets/favicon.svg")
+STYLESHEET_LINK = '  <link rel="stylesheet" href="./styles.css">\n'
+PHOTO_SKIPPED = "사진 최적화 건너뜀 — Pillow가 없어 원본 사진을 그대로 넣었습니다."
+FONT_SKIPPED = "폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다."
+PHOTO_FAILED = "사진 최적화 건너뜀 — 썸네일을 만들지 못해 원본 사진을 그대로 넣었습니다. ({})"
+FONT_FAILED = "폰트 최적화 건너뜀 — 서브셋을 만들지 못해 전체 폰트를 그대로 넣었습니다. ({})"
+LEAFLET_FILES = (
+    ' data-leaflet-css="./vendor/leaflet/leaflet.css"'
+    ' data-leaflet-js="./vendor/leaflet/leaflet.js"'
 )
 
 
@@ -75,6 +97,21 @@ class InputError(ValueError):
 class GalleryPhoto:
     path: Path
     alt: str
+
+
+@dataclass(frozen=True)
+class SizedImage:
+    path: Path            # page-relative path
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class GalleryImage:
+    photo: GalleryPhoto
+    image: SizedImage                                   # the full photo the viewer opens
+    thumbnails: tuple[tuple[Path, int], ...] = ()       # (page-relative path, pixel width), ascending
+    color: str = ""                                     # "#rrggbb" placeholder, or ""
 
 
 @dataclass(frozen=True)
@@ -130,6 +167,17 @@ class Invitation:
     cover_title_bold: bool = False
     share_title: str = ""
     share_description: str = ""
+    share_photo: Path | None = None
+
+
+@dataclass(frozen=True)
+class PageAssets:
+    cover: SizedImage
+    gallery: tuple[GalleryImage, ...] = ()
+    venue_map: SizedImage | None = None
+    shuttle_photo: SizedImage | None = None
+    inline_styles: str = ""                             # stylesheet text to inline, or "" to link styles.css
+    share_image: SizedImage | None = None               # link preview photo; None means the cover
 
 
 class JsonObject(dict):
@@ -526,6 +574,12 @@ def load_invitation():
     shuttle_photo = (
         validate_photo(shuttle_photo_value, location="shuttle_photo") if shuttle_photo_value else None
     )
+    share_photo_value = text_field(values, "share_photo", optional=True).strip()
+    share_photo = None
+    if share_photo_value:
+        share_photo = validate_photo(share_photo_value, location="share_photo")
+        if share_photo.suffix.lower() not in SHARE_PHOTO_EXTENSIONS:
+            raise InputError("share_photo — 링크 미리보기에는 assets/ 안의 JPG 또는 PNG 사진을 지정해 주세요.")
     return Invitation(
         status=status,
         **required,
@@ -543,7 +597,41 @@ def load_invitation():
         gallery_photos=load_gallery_photos(values),
         directions=directions,
         shuttle_photo=shuttle_photo,
+        share_photo=share_photo,
     )
+
+
+def sized(source: Path, page_path: Path, location: str) -> SizedImage:
+    try:
+        width, height = image_size(source)
+    except ValueError as error:
+        raise InputError(f"{location} — 사진 크기를 읽을 수 없습니다.") from error
+    return SizedImage(page_path, width, height)
+
+
+def preview_assets(invitation: Invitation) -> PageAssets:
+    """Reference the source photos in place, relative to the repository root."""
+    def in_place(source, location):
+        return sized(source, source.relative_to(ROOT), location)
+
+    gallery = tuple(
+        GalleryImage(photo, in_place(photo.path, photo.path.relative_to(ROOT).as_posix()))
+        for photo in invitation.gallery_photos
+    )
+    directions = invitation.directions
+    shuttle_photo = invitation.shuttle_photo
+    share_photo = invitation.share_photo
+    return PageAssets(
+        cover=in_place(invitation.cover_photo, "cover_photo"),
+        gallery=gallery,
+        venue_map=in_place(directions.map_image, "directions.map_image") if directions else None,
+        shuttle_photo=in_place(shuttle_photo, "shuttle_photo") if shuttle_photo else None,
+        share_image=in_place(share_photo, "share_photo") if share_photo else None,
+    )
+
+
+def page_url(path):
+    return escape("./" + quote(path.as_posix()))
 
 
 def calendar_rows(event_date):
@@ -565,38 +653,144 @@ def calendar_rows(event_date):
     return "".join(rows)
 
 
-def render_gallery(gallery):
-    if not gallery:
+INK_LINE = '      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>\n'
+
+_ICON_OPEN = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"'
+    ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+)
+ICONS = {
+    name: _ICON_OPEN + body + "</svg>"
+    for name, body in {
+        "subway": '<rect x="5.5" y="3" width="13" height="14" rx="3.5"/><path d="M5.5 10.5h13M10 6h4"/>'
+                  '<path d="M9 13.75h.01M15 13.75h.01"/><path d="m8.5 17-2 3.5M15.5 17l2 3.5M7.5 19h9"/>',
+        "car": '<path d="M4.5 17v-4.5l1.8-4.6A1.5 1.5 0 0 1 7.7 7h8.6a1.5 1.5 0 0 1 1.4.9l1.8 4.6V17z"/>'
+               '<path d="M4.5 12.5h15M7.5 14.75h1M15.5 14.75h1M6.5 17v2M17.5 17v2"/>',
+        "bus": '<rect x="5" y="3.5" width="14" height="15" rx="2.5"/><path d="M5 11.5h14M5 7.5h14"/>'
+               '<path d="M8.5 15h1M14.5 15h1M7.5 18.5v2M16.5 18.5v2M3 8.5v2M21 8.5v2"/>',
+        "shuttle": '<path d="M5.5 17H4a1 1 0 0 1-1-1V8a1.5 1.5 0 0 1 1.5-1.5h10.3a1.5 1.5 0 0 1 1.1.5l3.6 4'
+                   ' 1.6.6a1.5 1.5 0 0 1 .9 1.4V16a1 1 0 0 1-1 1h-1.5M9.5 17h5"/>'
+                   '<circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M3 11h16.5M9.5 6.5V11"/>',
+        "parking": '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M10 16.5v-9h3a2.75 2.75 0 0 1 0 5.5h-3"/>',
+        "copy": '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/>'
+                '<path d="M15.5 8.5V6A1.5 1.5 0 0 0 14 4.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+        "calendar": '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3v4M15.5 3v4"/>'
+                    '<path d="M12 12.5v5M9.5 15h5"/>',
+    }.items()
+}
+
+
+LANDSCAPE_RATIO = 1.2
+# The viewer's photo is set by invitation.js on open; until then a 1x1 transparent GIF keeps the markup
+# valid without downloading a full photo at page load.
+BLANK_IMAGE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+ROW_SIZES = {
+    "3": "(min-width: 480px) 160px, 33vw",
+    "2": "(min-width: 480px) 240px, 50vw",
+    "wide": "(min-width: 480px) 480px, 100vw",
+    "single": "(min-width: 480px) 480px, 100vw",
+}
+
+
+def run_row_sizes(count: int) -> list[int]:
+    """Row lengths for `count` consecutive portrait photos: rows of 3, with rows of 2 placed symmetrically."""
+    if count <= 1:
+        return [1] * count
+    pairs = (0, 2, 1)[count % 3]
+    rows = [3] * ((count - 2 * pairs) // 3)
+    total = len(rows) + pairs
+    if pairs == 1:
+        places = (total // 2,)
+    elif pairs == 2:
+        places = (1, total - 2) if total >= 4 else (0, total - 1)
+    else:
+        places = ()
+    for place in places:
+        rows.insert(place, 2)
+    return rows
+
+
+def gallery_rows(sizes: Sequence[tuple[int, int]]) -> list[list[int]]:
+    """Group photo indexes into rows: a landscape photo fills a row, each run of others is split by run_row_sizes."""
+    rows = []
+    run = []
+
+    def close_run():
+        start = 0
+        for length in run_row_sizes(len(run)):
+            rows.append(run[start:start + length])
+            start += length
+        run.clear()
+
+    for index, (width, height) in enumerate(sizes):
+        if width / height >= LANDSCAPE_RATIO:
+            close_run()
+            rows.append([index])
+        else:
+            run.append(index)
+    close_run()
+    return rows
+
+
+def row_kind(images, row):
+    if len(row) > 1:
+        return str(len(row))
+    image = images[row[0]].image
+    return "wide" if image.width / image.height >= LANDSCAPE_RATIO else "single"
+
+
+def render_gallery(images: Sequence[GalleryImage]) -> str:
+    if not images:
         return ""
 
-    images = []
-    first_url = escape("./" + quote(gallery[0][1].as_posix()))
-    for number, (photo, output_path) in enumerate(gallery, start=1):
-        url = escape("./" + quote(output_path.as_posix()))
-        alt = escape(photo.alt or f"웨딩 사진 {number}")
-        span = " gallery-photo--wide" if number in (4, 5, 12, 13) else ""
-        images.append(
-            f'        <a class="gallery-photo{span}" href="{url}">\n'
-            f'          <img src="{url}" alt="{alt}" loading="lazy">\n'
-            '        </a>\n'
+    rows = []
+    for row in gallery_rows([(item.image.width, item.image.height) for item in images]):
+        kind = row_kind(images, row)
+        cells = []
+        for index in row:
+            item = images[index]
+            full = item.image
+            url = page_url(full.path)
+            alt = escape(item.photo.alt or f"웨딩 사진 {index + 1}")
+            style = f' style="background-color: {escape(item.color)}"' if item.color else ""
+            source = url
+            responsive = ""
+            if item.thumbnails:
+                source = page_url(item.thumbnails[0][0])
+                candidates = [f"{page_url(path)} {width}w" for path, width in item.thumbnails]
+                candidates.append(f"{url} {full.width}w")
+                responsive = f' srcset="{", ".join(candidates)}" sizes="{ROW_SIZES[kind]}"'
+            cells.append(
+                f'          <a class="gallery-photo" href="{url}"{style}>\n'
+                f'            <img src="{source}"{responsive} alt="{alt}" width="{full.width}" height="{full.height}"'
+                ' loading="lazy" decoding="async" fetchpriority="low">\n'
+                '          </a>\n'
+            )
+        rows.append(
+            f'        <div class="gallery-row gallery-row--{kind}" data-reveal>\n'
+            + "".join(cells)
+            + '        </div>\n'
         )
     return (
         '    <section class="section gallery" aria-labelledby="gallery-title">\n'
-        '      <h2 id="gallery-title" lang="en">Gallery</h2>\n'
+        f'{INK_LINE}'
+        '      <h2 id="gallery-title" class="section-label" lang="en" data-reveal>Gallery</h2>\n'
         '      <div class="gallery-photos">\n'
-        + "".join(images)
+        + "".join(rows)
         + '      </div>\n'
         '      <p class="gallery-hint">클릭하면 이미지를 크게 보실 수 있습니다.</p>\n'
         '      <dialog class="gallery-dialog" aria-label="웨딩 사진 크게 보기">\n'
         '        <div class="gallery-dialog-content">\n'
-        '          <button class="gallery-close" type="button" aria-label="사진 닫기" autofocus></button>\n'
+        '          <div class="gallery-bar">\n'
+        '            <p class="gallery-position" role="status"></p>\n'
+        '            <button class="gallery-close" type="button" aria-label="사진 닫기" autofocus></button>\n'
+        '          </div>\n'
         '          <div class="gallery-stage">\n'
-        f'            <img class="gallery-full-photo" src="{first_url}" alt="" hidden>\n'
+        f'            <img class="gallery-full-photo" src="{BLANK_IMAGE}" alt="" draggable="false" hidden>\n'
         '            <p class="gallery-message" role="status"></p>\n'
         '          </div>\n'
         '          <div class="gallery-controls">\n'
         '            <button type="button" data-gallery-step="-1" aria-label="이전 사진"></button>\n'
-        '            <p class="gallery-position" role="status"></p>\n'
         '            <button type="button" data-gallery-step="1" aria-label="다음 사진"></button>\n'
         '          </div>\n'
         '        </div>\n'
@@ -605,15 +799,22 @@ def render_gallery(gallery):
     )
 
 
-def render_directions(invitation, map_path):
+def render_address(value):
+    """The last two words stay together, so a wrapped address never leaves a lone number."""
+    match = re.fullmatch(r"(\s*\S.*?\s+)(\S+\s+\S+)(\s*)", value, flags=re.S)
+    if not match:
+        return escape(value)
+    head, tail, trailing = match.groups()
+    return f'{escape(head)}<span class="address-tail">{escape(tail)}</span>{escape(trailing)}'
+
+
+def render_directions(invitation, venue_map):
     directions = invitation.directions
     address = (
-        '      <div class="address-line">\n'
-        f'        <p class="venue-address">{escape(invitation.venue_address)}</p>\n'
+        '      <div class="address-line" data-reveal style="--reveal-order: 1">\n'
+        f'        <p class="venue-address">{render_address(invitation.venue_address)}</p>\n'
         '        <button type="button" class="address-copy" aria-label="예식장 주소 복사" hidden>'
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">'
-        '<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M6 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/>'
-        '</svg></button>\n'
+        f'{ICONS["copy"]}</button>\n'
         '        <p class="address-status" role="status"></p>\n'
         '      </div>\n'
     )
@@ -623,7 +824,7 @@ def render_directions(invitation, map_path):
             f'      <a class="directions-link" href="{escape(invitation.directions_url)}">길찾기</a>\n'
         )
 
-    map_url = escape("./" + quote(map_path.as_posix()))
+    map_url = page_url(venue_map.path)
     venue = escape(invitation.venue_name)
     naver_client_id = os.environ.get("NAVER_MAP_CLIENT_ID", "").strip()
     naver_map_attribute = f' data-naver-client-id="{escape(naver_client_id)}"' if naver_client_id else ""
@@ -645,22 +846,23 @@ def render_directions(invitation, map_path):
         )
     return (
         f'        {address}'
-        '        <figure class="venue-map">\n'
+        '        <figure class="venue-map" data-reveal="fade">\n'
         '          <div class="venue-map-frame">\n'
         f'            <a class="venue-map-preview" href="{kakao_map}">\n'
-        f'              <img class="venue-map-image" src="{map_url}" alt="{venue} 위치와 주변 도로">\n'
+        f'              <img class="venue-map-image" src="{map_url}" alt="{venue} 위치와 주변 도로"'
+        f' width="{venue_map.width}" height="{venue_map.height}" loading="lazy" decoding="async">\n'
         '              <span class="venue-map-hint">지도에서 위치 보기</span>\n'
         '            </a>\n'
         '            <div class="venue-map-interactive" inert role="region"\n'
         f'              aria-label="{venue} 지도" data-venue="{venue}"\n'
         f'              data-latitude="{directions.latitude}" data-longitude="{directions.longitude}"'
-        f'{naver_map_attribute}></div>\n'
+        f'{LEAFLET_FILES}{naver_map_attribute}></div>\n'
         '            <span class="venue-map-hint venue-map-gesture" aria-hidden="true">지도를 눌러 움직일 수 있어요</span>\n'
         '          </div>\n'
         '          <figcaption><a href="https://www.openstreetmap.org/copyright">'
         '© OpenStreetMap contributors</a></figcaption>\n'
         '        </figure>\n'
-        '        <div class="directions-actions">\n'
+        '        <div class="directions-actions" data-reveal>\n'
         f'          <a class="directions-link" href="{naver_url}" data-naver-query="{naver_query}">네이버지도</a>\n'
         f'          <a class="directions-link" href="{tmap_url}"{tmap_action}>T MAP</a>\n'
         f'          <a class="directions-link" href="{kakao_url}">카카오맵</a>\n'
@@ -677,46 +879,56 @@ def render_parents(invitation):
     ):
         parents = "·".join(escape(parent.strip()) for parent in (father, mother) if parent.strip())
         if parents:
-            lines.append(f"        <p>{parents}의 {relationship} <strong>{escape(name)}</strong></p>\n")
+            lines.append(
+                f'        <p data-reveal style="--reveal-order: {len(lines) + 1}">'
+                f'<span class="family-relation">{parents}의 {relationship}</span> <strong>{escape(name)}</strong></p>\n'
+            )
     if not lines:
         return ""
     return '      <div class="family">\n' + "".join(lines) + '      </div>\n'
 
 
-def render_transport(invitation, shuttle_photo_path):
+def render_transport(invitation, shuttle_photo):
+    def opening(icon, label):
+        order = sum('class="transport-details"' in entry for entry in entries)
+        return (
+            f'        <details class="transport-details" data-reveal style="--reveal-order: {order}">'
+            f'<summary>{ICONS[icon]}<span>{label}</span></summary>\n'
+        )
+
     entries = []
-    for label, description in (
-        ("지하철 이용 시", invitation.subway),
-        ("자차 이용 시", invitation.car),
-        ("버스 이용 시", invitation.bus),
+    for icon, label, description in (
+        ("subway", "지하철 이용 시", invitation.subway),
+        ("car", "자차 이용 시", invitation.car),
+        ("bus", "버스 이용 시", invitation.bus),
     ):
         description = escape(description.strip())
         if description:
             entries.append(
-                '        <details class="transport-details">\n'
-                f'          <summary>{label}</summary>\n'
-                f'          <p class="transport-description">{description}</p>\n'
+                opening(icon, label)
+                + f'          <p class="transport-description">{description}</p>\n'
                 '        </details>\n'
             )
     parking = escape(invitation.parking.strip())
     shuttle = escape(invitation.shuttle.strip())
-    if shuttle or shuttle_photo_path is not None:
-        entries.append('        <details class="transport-details"><summary>셔틀버스</summary>\n')
+    if shuttle or shuttle_photo is not None:
+        entries.append(opening("shuttle", "셔틀버스"))
         if shuttle:
             entries.append(f'          <p class="transport-description">{shuttle}</p>\n')
-        if shuttle_photo_path is not None:
-            photo_url = escape("./" + quote(shuttle_photo_path.as_posix()))
+        if shuttle_photo is not None:
+            photo_url = page_url(shuttle_photo.path)
             entries.append(
-                '\n          <details class="shuttle-photo">\n'
+                '          <details class="shuttle-photo">\n'
                 '            <summary>탑승지 사진 보기</summary>\n'
-                f'            <img src="{photo_url}" alt="셔틀 탑승 장소" loading="lazy" decoding="async">\n'
-                '          </details>\n        '
+                f'            <img src="{photo_url}" alt="셔틀 탑승 장소"'
+                f' width="{shuttle_photo.width}" height="{shuttle_photo.height}" loading="lazy" decoding="async">\n'
+                '          </details>\n'
             )
         entries.append('        </details>\n')
     if parking:
         entries.append(
-            '        <details class="transport-details"><summary>주차 안내</summary>\n'
-            f'          <p class="transport-description">{parking}</p>\n'
+            opening("parking", "주차 안내")
+            + f'          <p class="transport-description">{parking}</p>\n'
             '        </details>\n'
         )
     if not entries:
@@ -726,16 +938,16 @@ def render_transport(invitation, shuttle_photo_path):
 
 def render_contacts(invitation):
     panels = []
-    for field, account, label in (
+    for order, (field, account, label) in enumerate((
         ("groom_phone", invitation.groom_account, "신랑"),
         ("bride_phone", invitation.bride_account, "신부"),
-    ):
+    )):
         display_number = getattr(invitation, field).strip()
         if not display_number and account is None:
             continue
         panels.append(
-            '        <details class="contact-card">\n'
-            f'          <summary>{label} 측</summary>\n'
+            f'        <details class="contact-card" data-reveal style="--reveal-order: {order}">\n'
+            f'          <summary><span>{label} 측</span></summary>\n'
             '          <div class="contact-content">\n'
         )
         if display_number:
@@ -752,7 +964,7 @@ def render_contacts(invitation):
                 '            <div class="account-row">\n'
                 f'              <p>{escape(account.bank)} <span class="account-number">{escape(account.number)}</span></p>\n'
                 f'              <button type="button" class="account-copy" aria-label="{label} 측 계좌번호 복사" hidden>'
-                '<span class="account-copy-icon" aria-hidden="true"></span></button>\n'
+                '<span class="account-copy-icon" aria-hidden="true"></span><span class="account-copy-text">복사</span></button>\n'
                 '            </div>\n'
                 '            <p class="account-status" role="status"></p>\n'
             )
@@ -762,14 +974,15 @@ def render_contacts(invitation):
     account_message = ""
     if invitation.groom_account or invitation.bride_account:
         account_message = (
-            '      <p class="contacts-message">멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>'
+            '      <p class="contacts-message" data-reveal>멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>'
             '계좌번호를 안내드립니다.</p>\n'
         )
     return (
         '    <section class="section contacts" aria-labelledby="contacts-title">\n'
-        '      <h2 id="contacts-title">마음 전하실 곳</h2>\n'
+        f'{INK_LINE}'
+        '      <h2 id="contacts-title" class="section-label" data-reveal>마음 전하실 곳</h2>\n'
         + account_message
-        + '      <p class="contacts-message">소중한 축하를 보내주셔서 감사드리며,<br>'
+        + '      <p class="contacts-message" data-reveal>소중한 축하를 보내주셔서 감사드리며,<br>'
         '따뜻한 마음에 깊이 감사드립니다.</p>\n'
         '      <div class="contact-panels">\n'
         + "".join(panels)
@@ -778,7 +991,54 @@ def render_contacts(invitation):
     )
 
 
-def render(invitation, photo_path, gallery, map_path=None, shuttle_photo_path=None):
+def site_address():
+    return (os.environ.get("WEDDING_SITE_URL", "").strip() or DEFAULT_SITE_URL).rstrip("/") + "/"
+
+
+def venue_line(invitation):
+    return " ".join(
+        value.strip()
+        for value in (invitation.venue_name, invitation.venue_floor, invitation.venue_hall)
+        if value.strip()
+    )
+
+
+def wedding_event(invitation):
+    """Return the event's summary, location, site URL, UTC window and UID for the calendar links."""
+    site_url = site_address()
+    start, end = event_window_utc(invitation.date, invitation.time)
+    return dict(
+        summary=f"{invitation.groom_name} ♥ {invitation.bride_name} 결혼식",
+        location=f"{venue_line(invitation)}, {invitation.venue_address}",
+        details=site_url,
+        start=start,
+        end=end,
+        url=site_url,
+        uid=f"wedding-{start:%Y%m%dT%H%M%SZ}@{urlsplit(site_url).hostname}",
+    )
+
+
+def render_calendar_file(invitation):
+    return calendar_file(**wedding_event(invitation))
+
+
+def render_calendar_add(invitation):
+    event = wedding_event(invitation)
+    google_url = google_calendar_url(
+        event["summary"], event["location"], event["details"], event["start"], event["end"]
+    )
+    return (
+        '      <details class="calendar-add" data-reveal>\n'
+        f'        <summary>{ICONS["calendar"]}<span>캘린더에 추가</span></summary>\n'
+        '        <div class="calendar-add-links">\n'
+        f'          <a href="{escape(google_url)}" target="_blank" rel="noopener">Google 캘린더</a>\n'
+        '          <a href="./wedding.ics">Apple · 기타 캘린더</a>\n'
+        '        </div>\n'
+        '      </details>\n'
+    )
+
+
+def render(invitation: Invitation, assets: PageAssets) -> str:
     event_date, event_time = invitation.date, invitation.time
     weekday = "월화수목금토일"[event_date.weekday()]
     period = "오전" if event_time.hour < 12 else "오후"
@@ -805,27 +1065,28 @@ def render(invitation, photo_path, gallery, map_path=None, shuttle_photo_path=No
         if example_info:
             note += " · 예식 일시와 장소 등 예시 정보가 포함되어 있습니다."
         draft_note = f'      <p class="draft-note">{note}</p>\n\n'
-    venue_summary = " ".join(
-        value.strip()
-        for value in (invitation.venue_name, invitation.venue_floor, invitation.venue_hall)
-        if value.strip()
-    )
+    venue_summary = venue_line(invitation)
     photo_alt = invitation.cover_photo_alt or "웨딩 사진"
-    photo_url = quote(photo_path.as_posix())
-    site_url = (os.environ.get("WEDDING_SITE_URL", "").strip() or DEFAULT_SITE_URL).rstrip("/") + "/"
+    photo_url = quote(assets.cover.path.as_posix())
+    site_url = site_address()
+    share_image = assets.share_image or assets.cover
 
     values = dict(
         share_title=escape(share_title),
         share_description=escape(share_description),
         share_url=escape(site_url),
-        share_image_url=escape(site_url + photo_url),
+        share_image_url=escape(site_url + quote(share_image.path.as_posix())),
+        share_image_width=share_image.width,
+        share_image_height=share_image.height,
         background_color=escape(invitation.background_color),
         robots='  <meta name="robots" content="noindex">\n' if draft else "",
-        leaflet_tags=LEAFLET_TAGS if invitation.directions else "",
+        styles=f"  <style>\n{assets.inline_styles}  </style>\n" if assets.inline_styles else STYLESHEET_LINK,
         draft_attribute=" data-draft" if draft else "",
         draft_note=draft_note,
         photo_url=escape("./" + photo_url),
         photo_alt=escape(photo_alt),
+        photo_width=assets.cover.width,
+        photo_height=assets.cover.height,
         groom_name=groom,
         bride_name=bride,
         cover_title_url="./" + COVER_TITLE_IMAGES[invitation.cover_title_font].as_posix(),
@@ -834,16 +1095,18 @@ def render(invitation, photo_path, gallery, map_path=None, shuttle_photo_path=No
         cover_date=f"{event_date:%Y.%m.%d}.{'MON TUE WED THU FRI SAT SUN'.split()[event_date.weekday()]} "
                    f"{event_time.hour % 12 or 12:02d}:{event_time.minute:02d}{'AM' if period == '오전' else 'PM'}",
         schedule_date=schedule_date,
+        closing_date=f"{event_date:%Y. %m. %d}",
         event_datetime=f"{event_date.isoformat()}T{event_time.isoformat(timespec='minutes')}",
         event_time=display_time,
         calendar_year=event_date.year,
         calendar_month=f"{event_date.month}월",
         calendar_rows=calendar_rows(event_date),
-        gallery=render_gallery(gallery),
+        calendar_add=render_calendar_add(invitation),
+        gallery=render_gallery(assets.gallery),
         parents=render_parents(invitation),
         venue_summary=escape(venue_summary),
-        directions_section=render_directions(invitation, map_path),
-        transport=render_transport(invitation, shuttle_photo_path),
+        directions_section=render_directions(invitation, assets.venue_map),
+        transport=render_transport(invitation, assets.shuttle_photo),
         contacts=render_contacts(invitation),
     )
     try:
@@ -857,7 +1120,7 @@ def render(invitation, photo_path, gallery, map_path=None, shuttle_photo_path=No
 
 def write_preview(output, page):
     temporary = NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=output.parent, suffix=".tmp", delete=False
+        mode="w", encoding="utf-8", newline="", dir=output.parent, suffix=".tmp", delete=False
     )
     temporary_path = Path(temporary.name)
     try:
@@ -866,6 +1129,85 @@ def write_preview(output, page):
         os.replace(temporary_path, output)
     finally:
         temporary_path.unlink(missing_ok=True)
+
+
+class PhotoNotices:
+    """Print each kind of photo-optimizer notice at most once per bundle."""
+
+    def __init__(self):
+        self.printed = set()
+
+    def skipped(self):
+        self._once("skipped", PHOTO_SKIPPED)
+
+    def failed(self, error):
+        self._once("failed", PHOTO_FAILED.format(error))
+
+    def _once(self, kind, message):
+        if kind not in self.printed:
+            self.printed.add(kind)
+            print(message)
+
+
+def optimize_gallery(gallery, folder, notices):
+    """Add thumbnails and placeholder colours to the copied gallery photos when Pillow is available."""
+    if not gallery:
+        return gallery
+    if not publish_assets.can_resize():
+        notices.skipped()
+        return gallery
+    optimized = []
+    for item in gallery:
+        stem = item.image.path.stem
+        try:
+            made = publish_assets.write_thumbnails(item.photo.path, folder, stem)
+            color = publish_assets.average_color(item.photo.path)
+        except Exception as error:  # Any optimizer failure falls back to the plain copy.
+            for partial in folder.glob(f"{stem}-*.webp"):
+                partial.unlink()
+            notices.failed(error)
+            optimized.append(item)
+            continue
+        thumbnails = tuple((item.image.path.parent / path.name, width) for path, width in made)
+        optimized.append(GalleryImage(item.photo, item.image, thumbnails, color))
+    return optimized
+
+
+def write_shuttle_photo(source, copy, bundle, notices):
+    """Write the shuttle photo as a resized WebP when Pillow is available, else as `copy` unchanged."""
+    if not publish_assets.can_resize():
+        notices.skipped()
+    else:
+        resized = Path("assets/shuttle-stop.webp")
+        try:
+            width, height = publish_assets.write_resized(
+                source, bundle / resized, publish_assets.SHUTTLE_PHOTO_WIDTH
+            )
+            return SizedImage(resized, width, height)
+        except Exception as error:  # Any optimizer failure falls back to the plain copy.
+            (bundle / resized).unlink(missing_ok=True)
+            notices.failed(error)
+    shutil.copyfile(source, bundle / copy.path)
+    return copy
+
+
+def write_fonts(folder, text):
+    """Copy the invitation fonts, subsetting each WOFF2 to `text` when fontTools and brotli are available."""
+    can_subset = publish_assets.can_subset()
+    if not can_subset:
+        print(FONT_SKIPPED)
+    failed = False
+    for font in INVITATION_FONTS:
+        source, destination = ROOT / FONT_ASSETS / font, folder / font
+        if can_subset and font.endswith(".woff2"):
+            try:
+                publish_assets.subset_font(source, destination, text)
+                continue
+            except Exception as error:  # Any optimizer failure falls back to the whole font.
+                if not failed:
+                    print(FONT_FAILED.format(error))
+                    failed = True
+        shutil.copyfile(source, destination)
 
 
 def write_publish_bundle(invitation, output):
@@ -879,39 +1221,66 @@ def write_publish_bundle(invitation, output):
     if output.exists() or output.is_symlink():
         raise InputError(f"{output} — 아직 존재하지 않는 출력 경로를 지정해 주세요.")
 
-    photo_path = Path("assets") / f"cover{invitation.cover_photo.suffix.lower()}"
+    cover = sized(
+        invitation.cover_photo, Path("assets") / f"cover{invitation.cover_photo.suffix.lower()}", "cover_photo"
+    )
+    gallery_folder = Path("assets/gallery")
     gallery = [
-        (photo, Path("assets/gallery") / f"{number:03d}{photo.path.suffix.lower()}")
+        GalleryImage(photo, sized(
+            photo.path,
+            gallery_folder / f"{number:03d}{photo.path.suffix.lower()}",
+            photo.path.relative_to(ROOT).as_posix(),
+        ))
         for number, photo in enumerate(invitation.gallery_photos, start=1)
     ]
-    map_path = Path("assets") / f"venue-map{directions.map_image.suffix.lower()}"
-    shuttle_photo = invitation.shuttle_photo
-    shuttle_photo_path = None
-    if shuttle_photo is not None:
-        shuttle_photo_path = Path("assets") / f"shuttle-stop{shuttle_photo.suffix.lower()}"
-    page = render(invitation, photo_path, gallery, map_path, shuttle_photo_path)
+    venue_map = sized(
+        directions.map_image, Path("assets") / f"venue-map{directions.map_image.suffix.lower()}",
+        "directions.map_image",
+    )
+    shuttle_source = invitation.shuttle_photo
+    shuttle_copy = None
+    if shuttle_source is not None:
+        shuttle_copy = sized(
+            shuttle_source, Path("assets") / f"shuttle-stop{shuttle_source.suffix.lower()}", "shuttle_photo"
+        )
+    share_source = invitation.share_photo
+    share_image = None
+    if share_source is not None:
+        share_image = sized(share_source, Path("assets") / f"share{share_source.suffix.lower()}", "share_photo")
     with TemporaryDirectory(prefix=".wedding-", dir=output.parent) as temporary:
         bundle = Path(temporary) / "site"
         (bundle / "assets").mkdir(parents=True)
+        if gallery:
+            (bundle / gallery_folder).mkdir()
+        for item in gallery:
+            shutil.copyfile(item.photo.path, bundle / item.image.path)
+        notices = PhotoNotices()
+        gallery = optimize_gallery(gallery, bundle / gallery_folder, notices)
+        shuttle_photo = None
+        if shuttle_source is not None:
+            shuttle_photo = write_shuttle_photo(shuttle_source, shuttle_copy, bundle, notices)
+        assets = PageAssets(
+            cover, tuple(gallery), venue_map, shuttle_photo,
+            inline_styles=(ROOT / "styles.css").read_text(encoding="utf-8"),
+            share_image=share_image,
+        )
+        page = render(invitation, assets)
         (bundle / "index.html").write_text(page, encoding="utf-8")
-        for asset in ("styles.css", "invitation.js"):
-            shutil.copyfile(ROOT / asset, bundle / asset)
+        (bundle / "wedding.ics").write_bytes(render_calendar_file(invitation).encode("utf-8"))
+        shutil.copyfile(ROOT / "invitation.js", bundle / "invitation.js")
         paper_texture = Path("assets/paper-texture.png")
         shutil.copyfile(ROOT / paper_texture, bundle / paper_texture)
         (bundle / FONT_ASSETS).mkdir()
-        for font in INVITATION_FONTS:
-            shutil.copyfile(ROOT / FONT_ASSETS / font, bundle / FONT_ASSETS / font)
+        font_text = page + (ROOT / "invitation.js").read_text(encoding="utf-8")
+        write_fonts(bundle / FONT_ASSETS, font_text)
         cover_title_image = COVER_TITLE_IMAGES[invitation.cover_title_font]
         shutil.copyfile(ROOT / cover_title_image, bundle / cover_title_image)
         shutil.copytree(ROOT / LEAFLET_ASSETS, bundle / LEAFLET_ASSETS)
-        shutil.copyfile(invitation.cover_photo, bundle / photo_path)
-        shutil.copyfile(directions.map_image, bundle / map_path)
-        if shuttle_photo_path is not None:
-            shutil.copyfile(shuttle_photo, bundle / shuttle_photo_path)
-        if gallery:
-            (bundle / "assets/gallery").mkdir()
-        for photo, output_path in gallery:
-            shutil.copyfile(photo.path, bundle / output_path)
+        shutil.copyfile(invitation.cover_photo, bundle / cover.path)
+        shutil.copyfile(directions.map_image, bundle / venue_map.path)
+        if share_image is not None:
+            shutil.copyfile(share_source, bundle / share_image.path)
+        shutil.copyfile(ROOT / FAVICON, bundle / FAVICON)
         bundle.rename(output)
 
 
@@ -923,11 +1292,8 @@ def main():
         invitation = load_invitation()
         if args.publish_dir is None:
             output = ROOT / "index.html"
-            photo_path = invitation.cover_photo.relative_to(ROOT)
-            gallery = [(photo, photo.path.relative_to(ROOT)) for photo in invitation.gallery_photos]
-            map_path = invitation.directions.map_image.relative_to(ROOT) if invitation.directions else None
-            shuttle_photo_path = invitation.shuttle_photo.relative_to(ROOT) if invitation.shuttle_photo else None
-            write_preview(output, render(invitation, photo_path, gallery, map_path, shuttle_photo_path))
+            write_preview(output, render(invitation, preview_assets(invitation)))
+            write_preview(ROOT / "wedding.ics", render_calendar_file(invitation))
         else:
             output = args.publish_dir.absolute()
             write_publish_bundle(invitation, output)

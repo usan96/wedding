@@ -25,6 +25,12 @@ jobs:
           python-version: '3.11'
       - uses: actions/configure-pages@v5
         id: pages
+      - name: Install publish optimizers
+        # The generator works without them, so a failed install only costs the optimization.
+        run: |
+          if ! pip install -r scripts/requirements-publish.txt; then
+            echo "::warning title=최적화 도구 설치 실패::최적화 도구를 설치하지 못해 사진과 폰트를 최적화하지 않은 게시 번들을 게시합니다."
+          fi
       - name: Prepare invitation files
         env:
           TMAP_PUBLIC_APP_KEY: ${{ vars.TMAP_PUBLIC_APP_KEY }}
