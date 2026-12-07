@@ -72,9 +72,9 @@ PHOTO_SKIPPED = "사진 최적화 건너뜀 — Pillow가 없어 원본 사진�
 FONT_SKIPPED = "폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다."
 PHOTO_FAILED = "사진 최적화 건너뜀 — 썸네일을 만들지 못해 원본 사진을 그대로 넣었습니다. ({})"
 FONT_FAILED = "폰트 최적화 건너뜀 — 서브셋을 만들지 못해 전체 폰트를 그대로 넣었습니다. ({})"
-LEAFLET_TAGS = (
-    '  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">\n'
-    '  <script src="./vendor/leaflet/leaflet.js" defer></script>\n'
+LEAFLET_FILES = (
+    ' data-leaflet-css="./vendor/leaflet/leaflet.css"'
+    ' data-leaflet-js="./vendor/leaflet/leaflet.js"'
 )
 
 
@@ -733,7 +733,7 @@ def render_directions(invitation, venue_map):
         '            <div class="venue-map-interactive" inert role="region"\n'
         f'              aria-label="{venue} 지도" data-venue="{venue}"\n'
         f'              data-latitude="{directions.latitude}" data-longitude="{directions.longitude}"'
-        f'{naver_map_attribute}></div>\n'
+        f'{LEAFLET_FILES}{naver_map_attribute}></div>\n'
         '            <span class="venue-map-hint venue-map-gesture" aria-hidden="true">지도를 눌러 움직일 수 있어요</span>\n'
         '          </div>\n'
         '          <figcaption><a href="https://www.openstreetmap.org/copyright">'
@@ -901,7 +901,6 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
         share_image_url=escape(site_url + photo_url),
         background_color=escape(invitation.background_color),
         robots='  <meta name="robots" content="noindex">\n' if draft else "",
-        leaflet_tags=LEAFLET_TAGS if invitation.directions else "",
         styles=f"  <style>\n{assets.inline_styles}  </style>\n" if assets.inline_styles else STYLESHEET_LINK,
         draft_attribute=" data-draft" if draft else "",
         draft_note=draft_note,

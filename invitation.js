@@ -150,7 +150,7 @@ for (const button of document.querySelectorAll(".account-copy")) {
 const venueMap = document.querySelector(".venue-map-interactive");
 
 if (venueMap && /^https?:$/.test(location.protocol)) {
-  const { latitude, longitude, venue, naverClientId } = venueMap.dataset;
+  const { latitude, longitude, venue, naverClientId, leafletCss, leafletJs } = venueMap.dataset;
   const center = [Number(latitude), Number(longitude)];
   const figure = venueMap.closest(".venue-map");
   const preview = figure.querySelector(".venue-map-preview");
@@ -162,8 +162,25 @@ if (venueMap && /^https?:$/.test(location.protocol)) {
     venueMap.removeAttribute("inert");
   }
 
-  function loadOpenStreetMap() {
-    const leaflet = window.L;
+  let leafletLoading;
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    leafletLoading ??= new Promise((resolve) => {
+      const stylesheet = document.createElement("link");
+      stylesheet.rel = "stylesheet";
+      stylesheet.href = leafletCss;
+      const script = document.createElement("script");
+      script.src = leafletJs;
+      script.addEventListener("load", () => resolve(window.L), { once: true });
+      script.addEventListener("error", () => resolve(undefined), { once: true });
+      document.head.append(stylesheet, script);
+    });
+    return leafletLoading;
+  }
+
+  async function loadOpenStreetMap() {
+    const leaflet = await loadLeaflet();
     if (!leaflet) return;
     const map = leaflet.map(venueMap, {
       attributionControl: false,
@@ -256,7 +273,7 @@ if (venueMap && /^https?:$/.test(location.protocol)) {
       if (!entry.isIntersecting) return;
       observer.disconnect();
       loadVenueMap();
-    });
+    }, { rootMargin: "600px 0px" });
     observer.observe(venueMap);
   } else {
     loadVenueMap();

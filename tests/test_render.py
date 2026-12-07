@@ -64,6 +64,14 @@ class RenderedPage(unittest.TestCase):
                       './assets/gallery/001.webp 1067w"', html)
         self.assertIn('style="background-color: #d8d2cc"', html)
 
+    def test_head_does_not_load_leaflet(self):
+        head = self.page.split("</head>")[0]
+        self.assertNotIn("leaflet", head)
+
+    def test_map_names_its_leaflet_files(self):
+        self.assertIn('data-leaflet-css="./vendor/leaflet/leaflet.css"', self.page)
+        self.assertIn('data-leaflet-js="./vendor/leaflet/leaflet.js"', self.page)
+
 
 if __name__ == "__main__":
     unittest.main()
