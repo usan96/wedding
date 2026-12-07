@@ -3,7 +3,7 @@ import re
 import tempfile
 import unittest
 from dataclasses import replace
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
@@ -35,15 +35,31 @@ class RenderedPage(unittest.TestCase):
         links = re.findall(r'<a class="gallery-photo[^"]*" href="([^"]+)"', self.page)
         self.assertEqual(links, ["./" + quote(path) for path in self.values["gallery_order"]])
 
+    @staticmethod
+    def visible_text(html):
+        return " ".join(unescape(re.sub(r"<[^>]+>", "", html)).split())
+
     def test_page_shows_every_text_value(self):
         fields = ("groom_name", "bride_name", "groom_father_name", "groom_mother_name", "bride_father_name",
                   "bride_mother_name", "venue_name", "venue_address", "venue_hall", "venue_floor",
-                  "subway", "car", "bus", "parking", "shuttle", "share_title", "share_description")
+                  "subway", "car", "bus", "parking", "shuttle")
+        text = self.visible_text(self.page.split("<body>")[1])
         for field in fields:
             value = self.values.get(field, "").strip()
             if value:
                 with self.subTest(field):
-                    self.assertIn(escape(value), self.page)
+                    self.assertIn(" ".join(value.split()), text)
+        for field in ("share_title", "share_description"):
+            value = self.values.get(field, "").strip()
+            if value:
+                with self.subTest(field):
+                    self.assertIn(f'property="og:{field[6:]}" content="{escape(value)}"', self.page)
+
+    def test_venue_address_reads_the_same_and_keeps_its_last_two_words_together(self):
+        address = re.search(r'<p class="venue-address">(.*?)</p>', self.page, flags=re.S).group(1)
+        self.assertEqual(unescape(re.sub(r"<[^>]+>", "", address)), self.values["venue_address"])
+        tail = re.search(r'<span class="address-tail">(.*?)</span>', address).group(1)
+        self.assertEqual(unescape(tail).split(), self.values["venue_address"].split()[-2:])
 
     def test_page_shows_accounts_and_map_links(self):
         for side in ("groom_account", "bride_account"):

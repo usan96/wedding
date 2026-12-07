@@ -95,6 +95,9 @@ if (countdown) {
   const status = document.querySelector(".wedding-status");
   const statusText = status.querySelector(".wedding-status-text");
   const daysLabel = document.createElement("strong");
+  // The sentence after the names stays on one line, so it never leaves a lone syllable behind.
+  const statusTail = document.createElement("span");
+  statusTail.className = "wedding-status-tail";
   const parts = [...countdown.querySelectorAll("dd")];
   let previousDays;
 
@@ -116,10 +119,11 @@ if (countdown) {
     previousDays = days;
     if (days > 0) {
       daysLabel.textContent = `${days}일`;
-      statusText.replaceChildren("의 결혼식이 ", daysLabel, " 남았습니다.");
+      statusTail.replaceChildren("결혼식이 ", daysLabel, " 남았습니다.");
     } else {
-      statusText.textContent = days === 0 ? "의 결혼식은 오늘입니다." : "의 결혼식이 열렸습니다.";
+      statusTail.textContent = days === 0 ? "결혼식은 오늘입니다." : "결혼식이 열렸습니다.";
     }
+    statusText.replaceChildren("의 ", statusTail);
   }
 
   if (Number.isFinite(eventTime)) {
@@ -142,6 +146,8 @@ function showToast(message) {
   toast.hidden = false;
   window.requestAnimationFrame(() => {
     toast.textContent = message;
+    // Flush the hidden-to-shown style change so the fade-in transition has a starting point.
+    void toast.offsetWidth;
     toast.classList.add("is-visible");
   });
   toastTimer = window.setTimeout(() => {

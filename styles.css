@@ -411,6 +411,7 @@ button, summary { cursor: pointer; }
   text-wrap: balance;
 }
 
+.wedding-status-tail { white-space: nowrap; }
 .wedding-status strong { color: var(--red); font-weight: 400; }
 .heart {
   display: inline-block;
@@ -540,6 +541,7 @@ button, summary { cursor: pointer; }
 }
 
 .venue-address { text-wrap: balance; }
+.address-tail { white-space: nowrap; }
 
 .address-copy {
   display: grid;

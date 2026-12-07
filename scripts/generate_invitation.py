@@ -730,11 +730,20 @@ def render_gallery(images: Sequence[GalleryImage]) -> str:
     )
 
 
+def render_address(value):
+    """The last two words stay together, so a wrapped address never leaves a lone number."""
+    match = re.fullmatch(r"(\s*\S.*?\s+)(\S+\s+\S+)(\s*)", value, flags=re.S)
+    if not match:
+        return escape(value)
+    head, tail, trailing = match.groups()
+    return f'{escape(head)}<span class="address-tail">{escape(tail)}</span>{escape(trailing)}'
+
+
 def render_directions(invitation, venue_map):
     directions = invitation.directions
     address = (
         '      <div class="address-line" data-reveal style="--reveal-order: 1">\n'
-        f'        <p class="venue-address">{escape(invitation.venue_address)}</p>\n'
+        f'        <p class="venue-address">{render_address(invitation.venue_address)}</p>\n'
         '        <button type="button" class="address-copy" aria-label="예식장 주소 복사" hidden>'
         f'{ICONS["copy"]}</button>\n'
         '        <p class="address-status" role="status"></p>\n'
