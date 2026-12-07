@@ -23,6 +23,7 @@ from urllib.parse import quote, unquote, urlencode, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import publish_assets  # noqa: E402
 from image_info import image_size  # noqa: E402
 
 
@@ -66,6 +67,11 @@ COVER_TITLE_IMAGES = {
     "blacksword": Path("assets/cover-title-blacksword.webp"),
     "qillsey-einstein": Path("assets/cover-title.webp"),
 }
+STYLESHEET_LINK = '  <link rel="stylesheet" href="./styles.css">\n'
+PHOTO_SKIPPED = "사진 최적화 건너뜀 — Pillow가 없어 원본 사진을 그대로 넣었습니다."
+FONT_SKIPPED = "폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다."
+PHOTO_FAILED = "사진 최적화 건너뜀 — 썸네일을 만들지 못해 원본 사진을 그대로 넣었습니다. ({})"
+FONT_FAILED = "폰트 최적화 건너뜀 — 서브셋을 만들지 못해 전체 폰트를 그대로 넣었습니다. ({})"
 LEAFLET_TAGS = (
     '  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">\n'
     '  <script src="./vendor/leaflet/leaflet.js" defer></script>\n'
@@ -158,6 +164,7 @@ class PageAssets:
     gallery: tuple[GalleryImage, ...] = ()
     venue_map: SizedImage | None = None
     shuttle_photo: SizedImage | None = None
+    inline_styles: str = ""                             # stylesheet text to inline, or "" to link styles.css
 
 
 class JsonObject(dict):
@@ -895,6 +902,7 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
         background_color=escape(invitation.background_color),
         robots='  <meta name="robots" content="noindex">\n' if draft else "",
         leaflet_tags=LEAFLET_TAGS if invitation.directions else "",
+        styles=f"  <style>\n{assets.inline_styles}  </style>\n" if assets.inline_styles else STYLESHEET_LINK,
         draft_attribute=" data-draft" if draft else "",
         draft_note=draft_note,
         photo_url=escape("./" + photo_url),
@@ -943,6 +951,52 @@ def write_preview(output, page):
         temporary_path.unlink(missing_ok=True)
 
 
+def optimize_gallery(gallery, folder):
+    """Add thumbnails and placeholder colours to the copied gallery photos when Pillow is available."""
+    if not gallery:
+        return gallery
+    if not publish_assets.can_resize():
+        print(PHOTO_SKIPPED)
+        return gallery
+    optimized = []
+    failed = False
+    for item in gallery:
+        stem = item.image.path.stem
+        try:
+            made = publish_assets.write_thumbnails(item.photo.path, folder, stem)
+            color = publish_assets.average_color(item.photo.path)
+        except Exception as error:  # Any optimizer failure falls back to the plain copy.
+            for partial in folder.glob(f"{stem}-*.webp"):
+                partial.unlink()
+            if not failed:
+                print(PHOTO_FAILED.format(error))
+                failed = True
+            optimized.append(item)
+            continue
+        thumbnails = tuple((item.image.path.parent / path.name, width) for path, width in made)
+        optimized.append(GalleryImage(item.photo, item.image, thumbnails, color))
+    return optimized
+
+
+def write_fonts(folder, text):
+    """Copy the invitation fonts, subsetting each WOFF2 to `text` when fontTools and brotli are available."""
+    can_subset = publish_assets.can_subset()
+    if not can_subset:
+        print(FONT_SKIPPED)
+    failed = False
+    for font in INVITATION_FONTS:
+        source, destination = ROOT / FONT_ASSETS / font, folder / font
+        if can_subset and font.endswith(".woff2"):
+            try:
+                publish_assets.subset_font(source, destination, text)
+                continue
+            except Exception as error:  # Any optimizer failure falls back to the whole font.
+                if not failed:
+                    print(FONT_FAILED.format(error))
+                    failed = True
+        shutil.copyfile(source, destination)
+
+
 def write_publish_bundle(invitation, output):
     if invitation.status != "confirmed":
         raise InputError("status — 확정 정보와 사진을 대조한 뒤 confirmed로 바꿔 주세요.")
@@ -957,14 +1011,15 @@ def write_publish_bundle(invitation, output):
     cover = sized(
         invitation.cover_photo, Path("assets") / f"cover{invitation.cover_photo.suffix.lower()}", "cover_photo"
     )
-    gallery = tuple(
+    gallery_folder = Path("assets/gallery")
+    gallery = [
         GalleryImage(photo, sized(
             photo.path,
-            Path("assets/gallery") / f"{number:03d}{photo.path.suffix.lower()}",
+            gallery_folder / f"{number:03d}{photo.path.suffix.lower()}",
             photo.path.relative_to(ROOT).as_posix(),
         ))
         for number, photo in enumerate(invitation.gallery_photos, start=1)
-    )
+    ]
     venue_map = sized(
         directions.map_image, Path("assets") / f"venue-map{directions.map_image.suffix.lower()}",
         "directions.map_image",
@@ -975,19 +1030,26 @@ def write_publish_bundle(invitation, output):
         shuttle_photo = sized(
             shuttle_source, Path("assets") / f"shuttle-stop{shuttle_source.suffix.lower()}", "shuttle_photo"
         )
-    assets = PageAssets(cover, gallery, venue_map, shuttle_photo)
-    page = render(invitation, assets)
     with TemporaryDirectory(prefix=".wedding-", dir=output.parent) as temporary:
         bundle = Path(temporary) / "site"
         (bundle / "assets").mkdir(parents=True)
+        if gallery:
+            (bundle / gallery_folder).mkdir()
+        for item in gallery:
+            shutil.copyfile(item.photo.path, bundle / item.image.path)
+        gallery = optimize_gallery(gallery, bundle / gallery_folder)
+        assets = PageAssets(
+            cover, tuple(gallery), venue_map, shuttle_photo,
+            inline_styles=(ROOT / "styles.css").read_text(encoding="utf-8"),
+        )
+        page = render(invitation, assets)
         (bundle / "index.html").write_text(page, encoding="utf-8")
-        for asset in ("styles.css", "invitation.js"):
-            shutil.copyfile(ROOT / asset, bundle / asset)
+        shutil.copyfile(ROOT / "invitation.js", bundle / "invitation.js")
         paper_texture = Path("assets/paper-texture.png")
         shutil.copyfile(ROOT / paper_texture, bundle / paper_texture)
         (bundle / FONT_ASSETS).mkdir()
-        for font in INVITATION_FONTS:
-            shutil.copyfile(ROOT / FONT_ASSETS / font, bundle / FONT_ASSETS / font)
+        font_text = page + (ROOT / "invitation.js").read_text(encoding="utf-8")
+        write_fonts(bundle / FONT_ASSETS, font_text)
         cover_title_image = COVER_TITLE_IMAGES[invitation.cover_title_font]
         shutil.copyfile(ROOT / cover_title_image, bundle / cover_title_image)
         shutil.copytree(ROOT / LEAFLET_ASSETS, bundle / LEAFLET_ASSETS)
@@ -995,10 +1057,6 @@ def write_publish_bundle(invitation, output):
         shutil.copyfile(directions.map_image, bundle / venue_map.path)
         if shuttle_photo is not None:
             shutil.copyfile(shuttle_source, bundle / shuttle_photo.path)
-        if gallery:
-            (bundle / "assets/gallery").mkdir()
-        for item in gallery:
-            shutil.copyfile(item.photo.path, bundle / item.image.path)
         bundle.rename(output)
 
 

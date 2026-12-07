@@ -66,15 +66,19 @@ uv run --no-cache --python 3.11 python -m http.server 8000 --bind 127.0.0.1
 
 생성에 실패하면 터미널에 표시된 항목과 이유를 확인해 입력을 고친 뒤 같은 명령을 다시 실행합니다. 기존 미리보기는 마지막으로 성공한 내용을 표시합니다.
 
+미리보기는 원본 사진, 전체 폰트와 `styles.css`를 그대로 참조하므로 추가 패키지가 필요하지 않습니다. 게시 번들을 가볍게 만드는 최적화 도구는 선택 사항이며 [scripts/requirements-publish.txt](scripts/requirements-publish.txt)에 버전을 고정해 두었습니다. Pillow는 갤러리 썸네일과 사진 자리 배경색을 만들고, fontTools와 brotli는 페이지에 쓰인 글자만 남긴 폰트를 만듭니다. 게시용 생성은 스타일시트를 페이지 안에 넣습니다.
+
 ## GitHub Pages 게시
 
 1. 확정한 정보를 입력하고 웨딩 사진을 `assets/gallery/`에 넣습니다. 모바일과 데스크톱의 로컬 미리보기에서 이름, 일시, 장소, 사진을 확정 자료와 대조하고 길찾기 링크가 같은 예식장으로 열리는지 확인합니다.
 2. `status`를 `"confirmed"`로 바꾸고 다시 생성합니다. 아래 명령으로 게시에 사용할 파일을 로컬에서도 준비할 수 있습니다.
 
    ```sh
-   uv run --no-cache --python 3.11 python scripts/generate_invitation.py --publish-dir _site
+   uv run --no-cache --python 3.11 --with-requirements scripts/requirements-publish.txt python scripts/generate_invitation.py --publish-dir _site
    ```
 
    게시용 출력 경로는 아직 존재하지 않는 디렉터리를 지정합니다. 예시 예식 정보가 남아 있으면 게시용 생성이 실패합니다.
+
+   최적화 도구 없이 `--with-requirements` 옵션을 빼고 실행해도 게시 번들이 만들어집니다. 이때는 원본 사진과 전체 폰트를 그대로 넣고 터미널에 ‘사진 최적화 건너뜀’, ‘폰트 최적화 건너뜀’ 안내를 표시합니다. 화면은 같지만 하객이 내려받는 용량이 커집니다. 썸네일이나 폰트를 만들다 실패한 경우에도 같은 방식으로 원본을 넣고 이유를 함께 표시합니다. GitHub Actions 워크플로는 최적화 도구를 설치한 뒤 게시 번들을 만듭니다.
 3. GitHub Pages 게시 소스를 GitHub Actions로 설정합니다. 검토한 `invitation.json`과 사진을 커밋하고, 해당 입력이 포함된 브랜치에서 **Deploy invitation to GitHub Pages**를 수동 실행합니다.
 4. 워크플로가 완료되면 게시 주소를 모바일과 데스크톱에서 열어 확정 정보, 사진, 길찾기, 공유와 주소 복사를 확인합니다.

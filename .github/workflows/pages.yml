@@ -25,6 +25,8 @@ jobs:
           python-version: '3.11'
       - uses: actions/configure-pages@v5
         id: pages
+      - name: Install publish optimizers
+        run: pip install -r scripts/requirements-publish.txt
       - name: Prepare invitation files
         env:
           TMAP_PUBLIC_APP_KEY: ${{ vars.TMAP_PUBLIC_APP_KEY }}
