@@ -100,6 +100,28 @@ class RenderedPage(unittest.TestCase):
     def test_page_links_the_favicon(self):
         self.assertIn('<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">', self.page)
 
+    def test_cover_shows_no_names_or_venue(self):
+        cover = self.page.split('<header class="cover">')[1].split("</header>")[0]
+        visible = re.sub(r'<span class="visually-hidden">.*?</span>', "", cover, flags=re.S)
+        for field in ("groom_name", "bride_name", "venue_name"):
+            self.assertNotIn(escape(self.values[field]), visible)
+
+    def test_every_section_opens_with_an_ink_line_and_label(self):
+        self.assertEqual(self.page.count('class="ink-line"'), self.page.count('class="section-label"'))
+        labels = re.findall(r'<h2 id="[^"]+" class="section-label"[^>]*>([^<]+)</h2>', self.page)
+        self.assertEqual(labels, ["Invitation", "Gallery", "Date", "Location", "마음 전하실 곳"])
+
+    def test_closing_repeats_the_lettering_and_date(self):
+        closing = self.page.split('<footer class="closing">')[1]
+        self.assertIn('class="closing-mark"', closing)
+        self.assertIn(f"{self.invitation.date:%Y. %m. %d}", closing)
+        self.assertIn("청첩장 공유하기", closing)
+
+    def test_family_lines_read_the_same(self):
+        family = self.page.split('<div class="family">')[1].split("</div>")[0]
+        text = " ".join(re.sub(r"<[^>]+>", " ", family).split())
+        self.assertIn(f'{self.values["groom_father_name"]}·{self.values["groom_mother_name"]}의 장남 {self.values["groom_name"]}', text)
+
 
 if __name__ == "__main__":
     unittest.main()

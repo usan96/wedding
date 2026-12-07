@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ko" style="--paper: #fdfdfd">
+<html lang="ko" style="--paper: #fdfdfd; --cover-photo: url('./assets/cover.webp')">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fdfdfd">
   <title>병남 ᰔ 민아 결혼합니다</title>
   <meta name="description" content="2027년 3월 27일 오후 2시 30분 W스퀘어컨벤션 그레이스홀">
@@ -81,26 +81,31 @@
           </svg>
         </h1>
         <p class="cover-date"><time datetime="2027-03-27T14:30">2027.03.27.SAT 02:30PM</time></p>
+        <span class="cover-cue" aria-hidden="true"></span>
       </div>
     </header>
 
     <section class="section greeting" aria-labelledby="greeting-title">
-      <h2 id="greeting-title" lang="en">Invitation</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="greeting-title" class="section-label" lang="en" data-reveal>Invitation</h2>
       <div class="family">
-        <p>김상범·양인자의 장남 <strong>김병남</strong></p>
-        <p>김성기·이수경의 장녀 <strong>김민아</strong></p>
+        <p data-reveal style="--reveal-order: 1"><span class="family-relation">김상범·양인자의 장남</span> <strong>김병남</strong></p>
+        <p data-reveal style="--reveal-order: 2"><span class="family-relation">김성기·이수경의 장녀</span> <strong>김민아</strong></p>
       </div>
-      <p class="greeting-message">사랑으로 채운 9년의 시간 동안<br>
-        서로에게 가장 소중한 사람이 되었습니다.<br>
-        싱그러운 봄기운이 가득한 날,<br>
-        부부의 연을 맺고자 합니다.<br>
-        저희 두 사람이 만들어갈<br>
-        새로운 이야기의 시작에<br>
-        소중한 분들을 초대합니다.</p>
+      <p class="greeting-message">
+        <span data-reveal style="--reveal-order: 0">사랑으로 채운 9년의 시간 동안</span>
+        <span data-reveal style="--reveal-order: 1">서로에게 가장 소중한 사람이 되었습니다.</span>
+        <span data-reveal style="--reveal-order: 2">싱그러운 봄기운이 가득한 날,</span>
+        <span data-reveal style="--reveal-order: 3">부부의 연을 맺고자 합니다.</span>
+        <span data-reveal style="--reveal-order: 4">저희 두 사람이 만들어갈</span>
+        <span data-reveal style="--reveal-order: 5">새로운 이야기의 시작에</span>
+        <span data-reveal style="--reveal-order: 6">소중한 분들을 초대합니다.</span>
+      </p>
     </section>
 
     <section class="section gallery" aria-labelledby="gallery-title">
-      <h2 id="gallery-title" lang="en">Gallery</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="gallery-title" class="section-label" lang="en" data-reveal>Gallery</h2>
       <div class="gallery-photos">
         <a class="gallery-photo" href="./assets/gallery/01.webp">
           <img src="./assets/gallery/01.webp" alt="웨딩 사진 1" width="1050" height="1600" loading="lazy" decoding="async">
@@ -169,7 +174,8 @@
     </section>
 
     <section class="section schedule" aria-labelledby="schedule-title">
-      <h2 id="schedule-title" lang="en">Date</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="schedule-title" class="section-label" lang="en" data-reveal>Date</h2>
       <p class="event-date"><time datetime="2027-03-27T14:30">2027년 3월 27일 토요일 오후 2시 30분</time></p>
       <div class="calendar-card">
         <table class="calendar">
@@ -200,7 +206,8 @@
     </section>
 
     <section class="section location" aria-labelledby="location-title">
-      <h2 id="location-title" lang="en">Location</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="location-title" class="section-label" lang="en" data-reveal>Location</h2>
       <p class="event-venue">W스퀘어컨벤션 L층 그레이스홀</p>
               <div class="address-line">
         <p class="venue-address">경기도 성남시 분당구 판교역로226번길 16</p>
@@ -264,7 +271,8 @@
     </section>
 
     <section class="section contacts" aria-labelledby="contacts-title">
-      <h2 id="contacts-title">마음 전하실 곳</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="contacts-title" class="section-label" data-reveal>마음 전하실 곳</h2>
       <p class="contacts-message">멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>계좌번호를 안내드립니다.</p>
       <p class="contacts-message">소중한 축하를 보내주셔서 감사드리며,<br>따뜻한 마음에 깊이 감사드립니다.</p>
       <div class="contact-panels">
@@ -293,18 +301,22 @@
       </div>
     </section>
 
-    <footer class="share" hidden>
-      <button type="button" class="share-button">
-        <span class="share-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></svg>
-        </span>
-        공유하기
-      </button>
-      <p class="share-status" role="status"></p>
-      <label class="share-link" hidden>
-        청첩장 주소
-        <input type="text" readonly>
-      </label>
+    <footer class="closing">
+      <img class="closing-mark" src="./assets/cover-title-blacksword.webp" alt="" width="1104" height="480" loading="lazy" data-reveal>
+      <p class="closing-date" data-reveal><time datetime="2027-03-27T14:30">2027. 03. 27</time></p>
+      <div class="share" hidden>
+        <button type="button" class="share-button">
+          <span class="share-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8 7.5l4-4 4 4M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg>
+          </span>
+          청첩장 공유하기
+        </button>
+        <p class="share-status" role="status"></p>
+        <label class="share-link" hidden>
+          청첩장 주소
+          <input type="text" readonly>
+        </label>
+      </div>
     </footer>
   </main>
 </body>

@@ -652,6 +652,9 @@ def calendar_rows(event_date):
     return "".join(rows)
 
 
+INK_LINE = '      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>\n'
+
+
 def render_gallery(images: Sequence[GalleryImage]) -> str:
     if not images:
         return ""
@@ -681,7 +684,8 @@ def render_gallery(images: Sequence[GalleryImage]) -> str:
         )
     return (
         '    <section class="section gallery" aria-labelledby="gallery-title">\n'
-        '      <h2 id="gallery-title" lang="en">Gallery</h2>\n'
+        f'{INK_LINE}'
+        '      <h2 id="gallery-title" class="section-label" lang="en" data-reveal>Gallery</h2>\n'
         '      <div class="gallery-photos">\n'
         + "".join(cells)
         + '      </div>\n'
@@ -777,7 +781,10 @@ def render_parents(invitation):
     ):
         parents = "·".join(escape(parent.strip()) for parent in (father, mother) if parent.strip())
         if parents:
-            lines.append(f"        <p>{parents}의 {relationship} <strong>{escape(name)}</strong></p>\n")
+            lines.append(
+                f'        <p data-reveal style="--reveal-order: {len(lines) + 1}">'
+                f'<span class="family-relation">{parents}의 {relationship}</span> <strong>{escape(name)}</strong></p>\n'
+            )
     if not lines:
         return ""
     return '      <div class="family">\n' + "".join(lines) + '      </div>\n'
@@ -868,7 +875,8 @@ def render_contacts(invitation):
         )
     return (
         '    <section class="section contacts" aria-labelledby="contacts-title">\n'
-        '      <h2 id="contacts-title">마음 전하실 곳</h2>\n'
+        f'{INK_LINE}'
+        '      <h2 id="contacts-title" class="section-label" data-reveal>마음 전하실 곳</h2>\n'
         + account_message
         + '      <p class="contacts-message">소중한 축하를 보내주셔서 감사드리며,<br>'
         '따뜻한 마음에 깊이 감사드립니다.</p>\n'
@@ -940,6 +948,7 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
         cover_date=f"{event_date:%Y.%m.%d}.{'MON TUE WED THU FRI SAT SUN'.split()[event_date.weekday()]} "
                    f"{event_time.hour % 12 or 12:02d}:{event_time.minute:02d}{'AM' if period == '오전' else 'PM'}",
         schedule_date=schedule_date,
+        closing_date=f"{event_date:%Y. %m. %d}",
         event_datetime=f"{event_date.isoformat()}T{event_time.isoformat(timespec='minutes')}",
         event_time=display_time,
         calendar_year=event_date.year,

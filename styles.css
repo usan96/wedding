@@ -29,15 +29,23 @@
 :root {
   --paper: #fdfdfd;
   --paper-texture: url("./assets/paper-texture.png");
-  --surround: #f8fbff;
-  --ink: #48464a;
+  --surround: #f4f1ee;
+  --ink: #3a373a;
   --muted: #747177;
   --red: #bf1012;
   --deep-red: #ad0000;
   --blush: #f7ebeb;
-  --line: #eae9eb;
+  --blush-deep: #f2dada;
+  --line: #e8e3e3;
+  --card-line: #ded6d8;
   --gutter: 24px;
-  font: 100% / 1.5 "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --section-gap: 96px;
+  --radius: 12px;
+  --font-sans: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-serif: "Gowun Batang", "Apple SD Gothic Neo", "Nanum Myeongjo", serif;
+  --font-latin: "Cormorant Garamond", "Gowun Batang", Georgia, serif;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  font: 100% / 1.5 var(--font-sans);
   color: var(--ink);
   background: var(--surround);
 }
@@ -63,16 +71,22 @@ button, summary { cursor: pointer; }
 }
 
 .invitation {
-  width: min(100%, 390px);
+  width: min(100%, 480px);
   min-height: 100vh;
   margin-inline: auto;
   container-type: inline-size;
   background: var(--paper) var(--paper-texture);
-  box-shadow: 0 7px 40px rgb(30 42 62 / 9%);
+  box-shadow: 0 7px 40px rgb(40 30 30 / 8%);
   text-align: center;
   -webkit-text-stroke: 0.13px;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+/* The faint stroke thickens the sans text only; serif and Latin text stay crisp. */
+.section-label, .cover-date, .family strong, .greeting-message,
+.event-date, .event-venue, .closing-date {
+  -webkit-text-stroke: 0;
 }
 
 .draft-note {
@@ -83,15 +97,19 @@ button, summary { cursor: pointer; }
 
 .cover {
   position: relative;
-  aspect-ratio: 390 / 748;
+  height: 100vh;
+  height: clamp(560px, 100svh, 880px);
   background: #fff var(--paper-texture);
 }
 
 .portrait,
+.portrait::before,
 .portrait::after {
   position: absolute;
   inset: 0;
 }
+
+.portrait { overflow: hidden; }
 
 .portrait img {
   width: 100%;
@@ -114,8 +132,8 @@ button, summary { cursor: pointer; }
 
 .cover-details {
   position: absolute;
-  inset: auto 0 5.8%;
-  padding-inline: 12px;
+  inset: auto 0 0;
+  padding: 0 12px 14px;
 }
 
 .cover-lettering {
@@ -134,6 +152,17 @@ button, summary { cursor: pointer; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The photo is painted at once; a paper veil lifts off it while it settles. */
+  .portrait::before {
+    z-index: 1;
+    content: "";
+    background: var(--paper) var(--paper-texture);
+    animation: cover-unveil 1.4s var(--ease-out) both;
+    pointer-events: none;
+  }
+
+  .portrait img { animation: cover-settle 2.4s var(--ease-out) both; }
+
   .cover-lettering image { mask: url(#cover-ink); }
 
   .cover-lettering path {
@@ -156,43 +185,125 @@ button, summary { cursor: pointer; }
   to { opacity: 1; }
 }
 
+@keyframes cover-unveil {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
+@keyframes cover-settle {
+  from { transform: scale(1.045); }
+  to { transform: none; }
+}
+
 .cover-date {
   margin-top: 10px;
-  font-size: clamp(0.875rem, 4.6cqw, 1.125rem);
-  letter-spacing: 0.035em;
+  /* The trailing letter space is given back so the line sits optically centred. */
+  margin-right: -0.14em;
+  font: 500 1.0625rem / 1.4 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.14em;
   white-space: nowrap;
 }
 
-.section { padding-inline: var(--gutter); }
-
-.section h2 {
-  color: var(--red);
-  font-size: 1.375rem;
-  font-weight: 400;
-  line-height: 1.5;
+.cover-cue {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 1px;
+  height: 24px;
+  margin: 14px auto 0;
+  background: rgb(191 16 18 / 40%);
 }
 
-.greeting { padding-top: 68px; }
+@media (prefers-reduced-motion: no-preference) {
+  .cover-cue { animation: cover-cue-in 1.2s var(--ease-out) 3.2s both; }
+
+  .cover-cue::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(180deg, transparent, var(--red) 50%, transparent);
+    transform: translateY(-100%);
+    animation: cover-cue-shimmer 2.8s ease-in-out 3.6s infinite;
+  }
+}
+
+@keyframes cover-cue-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cover-cue-shimmer {
+  0% { transform: translateY(-100%); }
+  60%, 100% { transform: translateY(100%); }
+}
+
+/* Section rhythm: an ink line drawn down from the top, the section name, then the content. */
+.section {
+  padding-top: var(--section-gap);
+  padding-inline: var(--gutter);
+}
+
+.ink-line {
+  display: block;
+  width: 1px;
+  height: 44px;
+  margin: 0 auto 20px;
+  background: rgb(191 16 18 / 40%);
+  transform-origin: top;
+}
+
+.section-label {
+  color: var(--red);
+  font: 400 1.375rem / 1.4 var(--font-serif);
+}
+
+.section-label[lang="en"] {
+  font: italic 500 1.875rem / 1.2 var(--font-latin);
+}
+
+.greeting { padding-top: 88px; }
+
 .family {
-  margin-top: 30px;
-  line-height: 2.5;
+  display: grid;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 28px;
+}
+
+.family p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.9em;
+  line-height: 1.9;
+}
+
+.family-relation {
   color: var(--muted);
+  font: 0.9375rem var(--font-sans);
 }
 
 .family strong {
-  display: inline-block;
-  margin-inline-start: 0.65em;
   color: var(--ink);
-  font-weight: 400;
+  font: 400 1.125rem var(--font-serif);
 }
 
 .greeting-message {
-  margin-top: 34px;
-  line-height: 2.48;
+  margin-top: 40px;
+  font: 400 1rem / 2.3 var(--font-serif);
 }
 
-.schedule { padding-top: 114px; }
-.event-date { margin-top: 13px; }
+.greeting-message span {
+  display: block;
+  text-wrap: balance;
+}
+
+.event-date, .event-venue {
+  font: 400 1.0625rem / 1.7 var(--font-serif);
+}
+
+.event-date { margin-top: 28px; }
 
 .calendar-card {
   margin-top: 35px;
@@ -286,10 +397,10 @@ button, summary { cursor: pointer; }
   fill: #e77ca1;
 }
 
-.gallery { padding: 117px 0 0; }
+.gallery { padding: var(--section-gap) 0 0; }
 
-.gallery h2 { margin-bottom: 34px; }
 .gallery-photos {
+  margin-top: 28px;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
@@ -391,8 +502,7 @@ button, summary { cursor: pointer; }
 .gallery-controls button:last-child::before { transform: translateX(-2px) rotate(-45deg); }
 .gallery-dialog :focus-visible { outline-color: white; }
 
-.location { padding-top: 144px; }
-.event-venue { margin-top: 34px; }
+.event-venue { margin-top: 28px; }
 .address-line {
   position: relative;
   display: flex;
@@ -575,7 +685,6 @@ summary::-webkit-details-marker { display: none; }
 
 .shuttle-photo img { width: 100%; height: auto; border-radius: 4px; }
 
-.contacts { padding-top: 125px; }
 .contact-panels { margin-top: 24px; }
 .contact-content { padding: 0 16px 15px; }
 
@@ -646,39 +755,58 @@ summary::-webkit-details-marker { display: none; }
 }
 
 .contacts-message {
-  margin-top: 26px;
+  margin-top: 28px;
   font-size: 0.9375rem;
   line-height: 1.25;
 }
 
 .contacts-message + .contacts-message { margin-top: 21px; }
 
-.share {
-  padding: 169px var(--gutter) 38px;
+/* Closing: the lettering once more, the date, and a way to pass the invitation on. */
+.closing {
+  margin-top: 112px;
+  padding: 0 var(--gutter) calc(56px + env(safe-area-inset-bottom));
 }
+
+.closing-mark {
+  width: min(46%, 210px);
+  height: auto;
+  margin-inline: auto;
+}
+
+.closing-date {
+  margin-top: 18px;
+  margin-right: -0.18em;
+  color: var(--muted);
+  font: 500 0.9375rem / 1.4 var(--font-latin);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.18em;
+}
+
+.share { margin-top: 40px; }
 
 .share-button {
-  display: inline-grid;
-  justify-items: center;
-  gap: 7px;
-  padding: 0;
-  border: 0;
+  display: inline-flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 28px 0 24px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
   background: transparent;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  transition: border-color 200ms ease, background-color 200ms ease;
 }
 
-.share-icon {
-  display: grid;
-  width: 58px;
-  height: 58px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f1f2f4;
-  color: #6c778a;
+.share-button:is(:hover, :focus-visible) {
+  border-color: rgb(191 16 18 / 40%);
+  background: rgb(247 235 235 / 50%);
 }
 
-.share-icon svg { width: 23px; }
+.share-icon { display: block; color: var(--red); }
+.share-icon svg { width: 18px; height: 18px; }
 .share-status:not(:empty), .share-link:not([hidden]) { margin-top: 12px; }
 .share-link:not([hidden]) { display: grid; gap: 5px; }
 .share-link input {
@@ -688,8 +816,56 @@ summary::-webkit-details-marker { display: none; }
   border-radius: 4px;
 }
 
+/* Reveal: hidden only once invitation.js has confirmed it can reveal them again. */
+.has-reveal [data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 800ms var(--ease-out),
+    transform 800ms var(--ease-out);
+  transition-delay: calc(var(--reveal-order, 0) * 90ms);
+}
+
+.has-reveal [data-reveal="fade"] { transform: none; }
+
+.has-reveal [data-reveal="line"] {
+  opacity: 1;
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 700ms var(--ease-out);
+}
+
+.has-reveal [data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-reveal [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
 @media (max-width: 350px) {
   :root { --gutter: 18px; }
+  .greeting-message { font-size: 0.9375rem; }
   .calendar-card { padding-inline: 22px; }
   .wedding-status { font-size: 0.9375rem; }
+}
+
+/* Desktop: the column floats over a soft, blurred echo of the cover photo. */
+@media (min-width: 768px) {
+  body::before {
+    position: fixed;
+    inset: -96px;
+    z-index: -1;
+    content: "";
+    background: var(--cover-photo) center / cover no-repeat;
+    filter: blur(48px) saturate(0.85);
+    opacity: 0.55;
+  }
+
+  .invitation { box-shadow: 0 10px 60px rgb(40 30 30 / 12%); }
 }

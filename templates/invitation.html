@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ko" style="--paper: $background_color">
+<html lang="ko" style="--paper: $background_color; --cover-photo: url('$photo_url')">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 $robots  <meta name="theme-color" content="$background_color">
   <title>$share_title</title>
   <meta name="description" content="$share_description">
@@ -39,22 +39,27 @@ $cover_title_strokes
           </svg>
         </h1>
         <p class="cover-date"><time datetime="$event_datetime">$cover_date</time></p>
+        <span class="cover-cue" aria-hidden="true"></span>
       </div>
     </header>
 
     <section class="section greeting" aria-labelledby="greeting-title">
-      <h2 id="greeting-title" lang="en">Invitation</h2>
-$parents      <p class="greeting-message">사랑으로 채운 9년의 시간 동안<br>
-        서로에게 가장 소중한 사람이 되었습니다.<br>
-        싱그러운 봄기운이 가득한 날,<br>
-        부부의 연을 맺고자 합니다.<br>
-        저희 두 사람이 만들어갈<br>
-        새로운 이야기의 시작에<br>
-        소중한 분들을 초대합니다.</p>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="greeting-title" class="section-label" lang="en" data-reveal>Invitation</h2>
+$parents      <p class="greeting-message">
+        <span data-reveal style="--reveal-order: 0">사랑으로 채운 9년의 시간 동안</span>
+        <span data-reveal style="--reveal-order: 1">서로에게 가장 소중한 사람이 되었습니다.</span>
+        <span data-reveal style="--reveal-order: 2">싱그러운 봄기운이 가득한 날,</span>
+        <span data-reveal style="--reveal-order: 3">부부의 연을 맺고자 합니다.</span>
+        <span data-reveal style="--reveal-order: 4">저희 두 사람이 만들어갈</span>
+        <span data-reveal style="--reveal-order: 5">새로운 이야기의 시작에</span>
+        <span data-reveal style="--reveal-order: 6">소중한 분들을 초대합니다.</span>
+      </p>
     </section>
 
 $gallery    <section class="section schedule" aria-labelledby="schedule-title">
-      <h2 id="schedule-title" lang="en">Date</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="schedule-title" class="section-label" lang="en" data-reveal>Date</h2>
       <p class="event-date"><time datetime="$event_datetime">$schedule_date $event_time</time></p>
       <div class="calendar-card">
         <table class="calendar">
@@ -80,22 +85,27 @@ $calendar_rows          </tbody>
     </section>
 
     <section class="section location" aria-labelledby="location-title">
-      <h2 id="location-title" lang="en">Location</h2>
+      <span class="ink-line" data-reveal="line" aria-hidden="true"></span>
+      <h2 id="location-title" class="section-label" lang="en" data-reveal>Location</h2>
       <p class="event-venue">$venue_summary</p>
 $directions_section$transport    </section>
 
-$contacts    <footer class="share" hidden>
-      <button type="button" class="share-button">
-        <span class="share-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4.5 4.5L12 3l4.5 4.5M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/></svg>
-        </span>
-        공유하기
-      </button>
-      <p class="share-status" role="status"></p>
-      <label class="share-link" hidden>
-        청첩장 주소
-        <input type="text" readonly>
-      </label>
+$contacts    <footer class="closing">
+      <img class="closing-mark" src="$cover_title_url" alt="" width="1104" height="480" loading="lazy" data-reveal>
+      <p class="closing-date" data-reveal><time datetime="$event_datetime">$closing_date</time></p>
+      <div class="share" hidden>
+        <button type="button" class="share-button">
+          <span class="share-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8 7.5l4-4 4 4M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1"/></svg>
+          </span>
+          청첩장 공유하기
+        </button>
+        <p class="share-status" role="status"></p>
+        <label class="share-link" hidden>
+          청첩장 주소
+          <input type="text" readonly>
+        </label>
+      </div>
     </footer>
   </main>
 </body>

@@ -1,3 +1,27 @@
+const revealTargets = document.querySelectorAll("[data-reveal]");
+
+if (
+  revealTargets.length &&
+  "IntersectionObserver" in window &&
+  !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+) {
+  const revealObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("is-revealed");
+      revealObserver.unobserve(entry.target);
+    }
+  }, { rootMargin: "0px 0px -6% 0px" });
+
+  // Anything already on screen stays visible; only what is still below the fold waits to be revealed.
+  for (const target of revealTargets) {
+    const box = target.getBoundingClientRect();
+    if (box.top < window.innerHeight && box.bottom > 0) target.classList.add("is-revealed");
+    else revealObserver.observe(target);
+  }
+  document.documentElement.classList.add("has-reveal");
+}
+
 const gallery = document.querySelector(".gallery");
 const galleryDialog = gallery?.querySelector(".gallery-dialog");
 
