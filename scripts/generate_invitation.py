@@ -678,6 +678,9 @@ ICONS = {
 
 
 LANDSCAPE_RATIO = 1.2
+# The viewer's photo is set by invitation.js on open; until then a 1x1 transparent GIF keeps the markup
+# valid without downloading a full photo at page load.
+BLANK_IMAGE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
 ROW_SIZES = {
     "3": "(min-width: 480px) 160px, 33vw",
     "2": "(min-width: 480px) 240px, 50vw",
@@ -738,7 +741,6 @@ def render_gallery(images: Sequence[GalleryImage]) -> str:
         return ""
 
     rows = []
-    first_url = page_url(images[0].image.path)
     for row in gallery_rows([(item.image.width, item.image.height) for item in images]):
         kind = row_kind(images, row)
         cells = []
@@ -781,7 +783,7 @@ def render_gallery(images: Sequence[GalleryImage]) -> str:
         '            <button class="gallery-close" type="button" aria-label="사진 닫기" autofocus></button>\n'
         '          </div>\n'
         '          <div class="gallery-stage">\n'
-        f'            <img class="gallery-full-photo" src="{first_url}" alt="" draggable="false" hidden>\n'
+        f'            <img class="gallery-full-photo" src="{BLANK_IMAGE}" alt="" draggable="false" hidden>\n'
         '            <p class="gallery-message" role="status"></p>\n'
         '          </div>\n'
         '          <div class="gallery-controls">\n'

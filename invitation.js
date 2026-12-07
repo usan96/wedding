@@ -124,7 +124,8 @@ if (typeof galleryDialog?.showModal === "function") {
     fullPhoto.src = photo.href;
     updatePhotoState();
     position.textContent = `${currentPhoto + 1} / ${photos.length}`;
-    preloadNeighbours();
+    // Neighbours wait for the photo the guest is looking at; a photo already in memory counts as loaded.
+    if (!fullPhoto.hidden) preloadNeighbours();
   }
 
   // The next photo slides in a little from the side it comes from.
@@ -165,8 +166,14 @@ if (typeof galleryDialog?.showModal === "function") {
 
   // Drag: sideways to step, downwards to close; anything shorter springs back.
   if (canStep) {
+    // While the page is pinch-zoomed, one finger pans around the photo instead of switching photos.
+    const zoomed = () => (window.visualViewport?.scale ?? 1) > 1;
+    window.visualViewport?.addEventListener("resize", () => {
+      stage.style.touchAction = zoomed() ? "auto" : "";
+    });
+
     stage.addEventListener("pointerdown", (event) => {
-      if (drag || !event.isPrimary || event.button !== 0) return;
+      if (drag || !event.isPrimary || event.button !== 0 || zoomed()) return;
       finishMotion();
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, axis: "" };
       stage.setPointerCapture(event.pointerId);
@@ -196,7 +203,11 @@ if (typeof galleryDialog?.showModal === "function") {
       drag = undefined;
       if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
       if (!axis) return;
+      // Swallows the click a mouse drag ends with, then lets every later click through.
       suppressClick = true;
+      window.setTimeout(() => {
+        suppressClick = false;
+      }, 0);
       if (event.type === "pointerup" && axis === "x" && Math.abs(dx) > 50) {
         const step = dx < 0 ? 1 : -1;
         const width = stage.clientWidth;
@@ -209,6 +220,7 @@ if (typeof galleryDialog?.showModal === "function") {
     };
     stage.addEventListener("pointerup", release);
     stage.addEventListener("pointercancel", release);
+    stage.addEventListener("lostpointercapture", release);
   }
 
   galleryDialog.querySelector(".gallery-close").addEventListener("click", () => galleryDialog.close());
@@ -218,10 +230,6 @@ if (typeof galleryDialog?.showModal === "function") {
     place(0, 0, 1);
     opener?.focus({ preventScroll: true });
   });
-  // A drag ends without a click on touch screens, so every new press starts with clicks allowed.
-  galleryDialog.addEventListener("pointerdown", () => {
-    suppressClick = false;
-  }, true);
   // The dialog fills the screen, so its empty space around the photo acts as the backdrop.
   galleryDialog.addEventListener("click", (event) => {
     if (suppressClick) {
@@ -229,6 +237,8 @@ if (typeof galleryDialog?.showModal === "function") {
       return;
     }
     if (event.target === fullPhoto || event.target.closest("button")) return;
+    // While the photo is loading or missing, the stage is where it will be, not empty space.
+    if (fullPhoto.hidden && stage.contains(event.target)) return;
     galleryDialog.close();
   });
   galleryDialog.addEventListener("keydown", (event) => {

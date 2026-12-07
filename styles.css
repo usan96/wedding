@@ -478,12 +478,13 @@ button, summary { cursor: pointer; }
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: contain;
   border: 0;
   background: transparent;
   color: #fff;
 }
 
-.gallery-dialog::backdrop { background: rgb(18 16 17 / 96%); }
+.gallery-dialog::backdrop { background: rgb(18 16 17 / 98%); }
 
 .gallery-dialog-content {
   display: grid;
@@ -493,6 +494,9 @@ button, summary { cursor: pointer; }
     env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+
+/* The page behind never scrolls under the viewer; only the stage keeps pinch zoom. */
+.gallery-bar, .gallery-controls { touch-action: none; }
 
 .gallery-bar {
   display: flex;

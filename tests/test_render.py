@@ -42,6 +42,10 @@ class RenderedPage(unittest.TestCase):
         for kind, count in zip((kind for kind, _ in rows), counts):
             self.assertEqual(count, {"3": 3, "2": 2, "wide": 1, "single": 1}[kind])
 
+    def test_viewer_photo_downloads_nothing_at_page_load(self):
+        tag = re.search(r'<img class="gallery-full-photo"[^>]*>', self.page).group(0)
+        self.assertTrue(re.search(r'\bsrc="([^"]*)"', tag).group(1).startswith("data:"))
+
     def test_gallery_omitted_without_photos(self):
         page = generator.render(self.invitation, replace(self.assets, gallery=()))
         self.assertNotIn('class="section gallery"', page)

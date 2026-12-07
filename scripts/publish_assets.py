@@ -36,14 +36,15 @@ def can_subset() -> bool:
 def write_thumbnails(source: Path, folder: Path, stem: str) -> list[tuple[Path, int]]:
     """Write <folder>/<stem>-<width>.webp for each width narrower than the upright source.
 
-    The source's ICC colour profile is kept, so wide-gamut photos look the same as the full photo.
+    An RGB(A) source's ICC colour profile is kept, so wide-gamut photos look the same as the full photo;
+    other modes are converted to RGB, which their profile would no longer describe, so it is dropped.
     Returns (path, width) pairs in ascending width order.
     """
     from PIL import Image, ImageOps
 
     made = []
     with Image.open(source) as original:
-        profile = original.info.get("icc_profile")
+        profile = original.info.get("icc_profile") if original.mode in {"RGB", "RGBA"} else None
         upright = ImageOps.exif_transpose(original)
         has_alpha = upright.mode in {"RGBA", "LA", "PA"} or (
             upright.mode == "P" and "transparency" in upright.info

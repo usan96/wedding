@@ -39,6 +39,21 @@ class PublishAssets(unittest.TestCase):
             with self.subTest(path.name), Image.open(path) as thumbnail:
                 self.assertTrue(thumbnail.info.get("icc_profile"))
 
+    def test_thumbnails_of_a_non_rgb_source_drop_its_profile(self):
+        from PIL import Image, ImageCms
+
+        source = self.folder / "grey.jpg"
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        Image.new("L", (1200, 1600), 128).save(source, icc_profile=profile)
+        with Image.open(source) as saved:
+            self.assertEqual(saved.mode, "L")
+            self.assertTrue(saved.info.get("icc_profile"))
+        made = publish_assets.write_thumbnails(source, self.folder, "002")
+        self.assertTrue(made)
+        for path, _ in made:
+            with self.subTest(path.name), Image.open(path) as thumbnail:
+                self.assertFalse(thumbnail.info.get("icc_profile"))
+
     def test_small_source_gets_no_thumbnail(self):
         self.assertEqual(publish_assets.write_thumbnails(FIXTURES / "portrait.jpg", self.folder, "x"), [])
 
