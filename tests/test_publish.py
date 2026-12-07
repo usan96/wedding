@@ -36,6 +36,12 @@ class PublishBundle(unittest.TestCase):
         self.assertFalse((self.bundle / "styles.css").exists())
         self.assertNotRegex(self.page, r'<link rel="stylesheet" href="\./styles\.css">')
 
+    def test_bundle_has_share_photo_and_favicon(self):
+        self.assertEqual((self.bundle / "assets/share.jpg").read_bytes(), INVITATION.share_photo.read_bytes())
+        self.assertEqual((self.bundle / "assets/favicon.svg").read_bytes(),
+                         (ROOT / "assets/favicon.svg").read_bytes())
+        self.assertRegex(self.page, r'<meta property="og:image" content="[^"]*/assets/share\.jpg">')
+
     def test_bundle_keeps_full_gallery_photos(self):
         for number, photo in enumerate(INVITATION.gallery_photos, start=1):
             copy = self.bundle / "assets/gallery" / f"{number:03d}{photo.path.suffix.lower()}"

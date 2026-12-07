@@ -53,7 +53,7 @@ INPUT_FIELDS = {
     *REQUIRED_TEXT_FIELDS, *OPTIONAL_TEXT_FIELDS,
     "status", "date", "time", "directions", "directions_url", "cover_photo", "gallery_photos",
     "background_color", "groom_account", "bride_account", "shuttle_photo", "gallery_order",
-    "cover_title_font", "cover_title_scale", "cover_title_bold",
+    "cover_title_font", "cover_title_scale", "cover_title_bold", "share_photo",
 }
 ACCOUNT_FIELDS = ("bank", "number", "holder")
 DIRECTIONS_FIELDS = {"latitude", "longitude", "map_image", "naver_place_url", "tmap_place_url"}
@@ -67,6 +67,8 @@ COVER_TITLE_IMAGES = {
     "blacksword": Path("assets/cover-title-blacksword.webp"),
     "qillsey-einstein": Path("assets/cover-title.webp"),
 }
+SHARE_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+FAVICON = Path("assets/favicon.svg")
 STYLESHEET_LINK = '  <link rel="stylesheet" href="./styles.css">\n'
 PHOTO_SKIPPED = "사진 최적화 건너뜀 — Pillow가 없어 원본 사진을 그대로 넣었습니다."
 FONT_SKIPPED = "폰트 최적화 건너뜀 — fontTools와 brotli가 없어 전체 폰트를 그대로 넣었습니다."
@@ -156,6 +158,7 @@ class Invitation:
     cover_title_bold: bool = False
     share_title: str = ""
     share_description: str = ""
+    share_photo: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +168,7 @@ class PageAssets:
     venue_map: SizedImage | None = None
     shuttle_photo: SizedImage | None = None
     inline_styles: str = ""                             # stylesheet text to inline, or "" to link styles.css
+    share_image: SizedImage | None = None               # link preview photo; None means the cover
 
 
 class JsonObject(dict):
@@ -561,6 +565,12 @@ def load_invitation():
     shuttle_photo = (
         validate_photo(shuttle_photo_value, location="shuttle_photo") if shuttle_photo_value else None
     )
+    share_photo_value = text_field(values, "share_photo", optional=True).strip()
+    share_photo = None
+    if share_photo_value:
+        share_photo = validate_photo(share_photo_value, location="share_photo")
+        if share_photo.suffix.lower() not in SHARE_PHOTO_EXTENSIONS:
+            raise InputError("share_photo — 링크 미리보기에는 assets/ 안의 JPG 또는 PNG 사진을 지정해 주세요.")
     return Invitation(
         status=status,
         **required,
@@ -578,6 +588,7 @@ def load_invitation():
         gallery_photos=load_gallery_photos(values),
         directions=directions,
         shuttle_photo=shuttle_photo,
+        share_photo=share_photo,
     )
 
 
@@ -600,11 +611,13 @@ def preview_assets(invitation: Invitation) -> PageAssets:
     )
     directions = invitation.directions
     shuttle_photo = invitation.shuttle_photo
+    share_photo = invitation.share_photo
     return PageAssets(
         cover=in_place(invitation.cover_photo, "cover_photo"),
         gallery=gallery,
         venue_map=in_place(directions.map_image, "directions.map_image") if directions else None,
         shuttle_photo=in_place(shuttle_photo, "shuttle_photo") if shuttle_photo else None,
+        share_image=in_place(share_photo, "share_photo") if share_photo else None,
     )
 
 
@@ -893,12 +906,15 @@ def render(invitation: Invitation, assets: PageAssets) -> str:
     photo_alt = invitation.cover_photo_alt or "웨딩 사진"
     photo_url = quote(assets.cover.path.as_posix())
     site_url = (os.environ.get("WEDDING_SITE_URL", "").strip() or DEFAULT_SITE_URL).rstrip("/") + "/"
+    share_image = assets.share_image or assets.cover
 
     values = dict(
         share_title=escape(share_title),
         share_description=escape(share_description),
         share_url=escape(site_url),
-        share_image_url=escape(site_url + photo_url),
+        share_image_url=escape(site_url + quote(share_image.path.as_posix())),
+        share_image_width=share_image.width,
+        share_image_height=share_image.height,
         background_color=escape(invitation.background_color),
         robots='  <meta name="robots" content="noindex">\n' if draft else "",
         styles=f"  <style>\n{assets.inline_styles}  </style>\n" if assets.inline_styles else STYLESHEET_LINK,
@@ -1029,6 +1045,10 @@ def write_publish_bundle(invitation, output):
         shuttle_photo = sized(
             shuttle_source, Path("assets") / f"shuttle-stop{shuttle_source.suffix.lower()}", "shuttle_photo"
         )
+    share_source = invitation.share_photo
+    share_image = None
+    if share_source is not None:
+        share_image = sized(share_source, Path("assets") / f"share{share_source.suffix.lower()}", "share_photo")
     with TemporaryDirectory(prefix=".wedding-", dir=output.parent) as temporary:
         bundle = Path(temporary) / "site"
         (bundle / "assets").mkdir(parents=True)
@@ -1040,6 +1060,7 @@ def write_publish_bundle(invitation, output):
         assets = PageAssets(
             cover, tuple(gallery), venue_map, shuttle_photo,
             inline_styles=(ROOT / "styles.css").read_text(encoding="utf-8"),
+            share_image=share_image,
         )
         page = render(invitation, assets)
         (bundle / "index.html").write_text(page, encoding="utf-8")
@@ -1056,6 +1077,9 @@ def write_publish_bundle(invitation, output):
         shutil.copyfile(directions.map_image, bundle / venue_map.path)
         if shuttle_photo is not None:
             shutil.copyfile(shuttle_source, bundle / shuttle_photo.path)
+        if share_image is not None:
+            shutil.copyfile(share_source, bundle / share_image.path)
+        shutil.copyfile(ROOT / FAVICON, bundle / FAVICON)
         bundle.rename(output)
 
 

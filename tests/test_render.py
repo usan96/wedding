@@ -1,8 +1,11 @@
 import json
 import re
+import tempfile
 import unittest
+from dataclasses import replace
 from html import escape
 from pathlib import Path
+from unittest import mock
 from urllib.parse import quote
 
 from support import ROOT, generator
@@ -71,6 +74,31 @@ class RenderedPage(unittest.TestCase):
     def test_map_names_its_leaflet_files(self):
         self.assertIn('data-leaflet-css="./vendor/leaflet/leaflet.css"', self.page)
         self.assertIn('data-leaflet-js="./vendor/leaflet/leaflet.js"', self.page)
+
+    def test_share_image_is_the_dedicated_photo(self):
+        width, height = image_size(ROOT / self.values["share_photo"])
+        self.assertRegex(self.page, r'<meta property="og:image" content="[^"]*/assets/share\.jpg">')
+        self.assertIn(f'<meta property="og:image:width" content="{width}">', self.page)
+        self.assertIn(f'<meta property="og:image:height" content="{height}">', self.page)
+        self.assertIn('<meta name="twitter:card" content="summary_large_image">', self.page)
+
+    def test_share_image_falls_back_to_the_cover(self):
+        page = generator.render(replace(self.invitation, share_photo=None), replace(self.assets, share_image=None))
+        self.assertRegex(page, r'<meta property="og:image" content="[^"]*/assets/cover\.webp">')
+
+    def test_share_photo_must_be_jpeg_or_png(self):
+        values = dict(self.values, share_photo=self.values["cover_photo"])
+        with tempfile.TemporaryDirectory() as folder:
+            input_file = Path(folder) / "invitation.json"
+            input_file.write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
+            with mock.patch.object(generator, "INPUT_FILE", input_file), \
+                    self.assertRaises(generator.InputError) as raised:
+                generator.load_invitation()
+        self.assertTrue(str(raised.exception).startswith("share_photo — "))
+        self.assertIn("JPG 또는 PNG", str(raised.exception))
+
+    def test_page_links_the_favicon(self):
+        self.assertIn('<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">', self.page)
 
 
 if __name__ == "__main__":
