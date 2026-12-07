@@ -930,15 +930,13 @@ summary::-webkit-details-marker { display: none; }
   word-break: keep-all;
   overflow-wrap: anywhere;
   opacity: 0;
-  visibility: hidden;
   transform: translate(-50%, 8px);
-  transition: opacity 200ms ease, transform 200ms var(--ease-out), visibility 200ms;
+  transition: opacity 200ms ease, transform 200ms var(--ease-out);
   pointer-events: none;
 }
 
 .toast.is-visible {
   opacity: 1;
-  visibility: visible;
   transform: translate(-50%, 0);
 }
 
