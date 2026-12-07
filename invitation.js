@@ -230,7 +230,11 @@ if (venueMap && /^https?:$/.test(location.protocol)) {
         delete figure.dataset.mapProvider;
         preview.hidden = false;
         venueMap.setAttribute("inert", "");
-        map?.destroy();
+        try {
+          map?.destroy();
+        } catch {
+          // Naver's destroy() throws on a map whose authentication failed; keep falling back.
+        }
         container.remove();
         script.remove();
         loadOpenStreetMap();
