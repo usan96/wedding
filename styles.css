@@ -4,6 +4,28 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Gowun Batang";
+  src: url("./assets/fonts/gowun-batang.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("./assets/fonts/cormorant-garamond-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("./assets/fonts/cormorant-garamond-500-italic.woff2") format("woff2");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   --paper: #fdfdfd;
   --paper-texture: url("./assets/paper-texture.png");

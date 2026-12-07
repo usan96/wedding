@@ -61,7 +61,15 @@ NAVER_PLACE_HOSTS = {"map.naver.com", "m.map.naver.com", "m.place.naver.com", "n
 TMAP_PLACE_HOSTS = {"tmap.life", "poi.tmobiweb.com"}
 LEAFLET_ASSETS = Path("vendor/leaflet")
 FONT_ASSETS = Path("assets/fonts")
-INVITATION_FONTS = ("gowun-dodum.woff2", "gowun-dodum-OFL.txt")
+INVITATION_FONTS = (
+    "gowun-dodum.woff2",
+    "gowun-dodum-OFL.txt",
+    "gowun-batang.woff2",
+    "cormorant-garamond-500.woff2",
+    "cormorant-garamond-500-italic.woff2",
+    "gowun-batang-OFL.txt",
+    "cormorant-garamond-OFL.txt",
+)
 DEFAULT_COVER_TITLE_FONT = "qillsey-einstein"
 COVER_TITLE_IMAGES = {
     "blacksword": Path("assets/cover-title-blacksword.webp"),

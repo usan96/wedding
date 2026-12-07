@@ -48,6 +48,16 @@ class PublishBundle(unittest.TestCase):
             with self.subTest(photo.path.name):
                 self.assertEqual(copy.read_bytes(), photo.path.read_bytes())
 
+    def test_bundle_has_every_invitation_font(self):
+        for name in ("gowun-batang.woff2", "cormorant-garamond-500.woff2",
+                     "cormorant-garamond-500-italic.woff2", "gowun-batang-OFL.txt",
+                     "cormorant-garamond-OFL.txt"):
+            with self.subTest(name):
+                self.assertIn(name, generator.INVITATION_FONTS)
+        for font in generator.INVITATION_FONTS:
+            with self.subTest(font):
+                self.assertTrue((self.bundle / generator.FONT_ASSETS / font).is_file())
+
     @unittest.skipUnless(publish_assets.can_resize(), "Pillow not installed")
     def test_thumbnails_written_and_referenced(self):
         thumbnail = self.bundle / "assets/gallery/001-400.webp"
