@@ -35,7 +35,6 @@
   --red: #bf1012;
   --deep-red: #ad0000;
   --blush: #f7ebeb;
-  --blush-deep: #f2dada;
   --line: #e8e3e3;
   --card-line: #ded6d8;
   --gutter: 24px;
@@ -138,6 +137,7 @@ button, summary { cursor: pointer; }
 }
 
 .cover-lettering {
+  width: calc(min(100vw, 480px) * 0.7077 * var(--cover-title-scale, 1));
   width: calc(70.77cqw * var(--cover-title-scale, 1));
   height: auto;
   margin-inline: auto;
@@ -203,7 +203,6 @@ button, summary { cursor: pointer; }
   font: 500 1.0625rem / 1.4 var(--font-latin);
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: 0.14em;
-  white-space: nowrap;
 }
 
 .cover-cue {
@@ -225,7 +224,7 @@ button, summary { cursor: pointer; }
     content: "";
     background: linear-gradient(180deg, transparent, var(--red) 50%, transparent);
     transform: translateY(-100%);
-    animation: cover-cue-shimmer 2.8s ease-in-out 3.6s infinite;
+    animation: cover-cue-shimmer 2.8s ease-in-out 3.6s 4;
   }
 }
 
@@ -629,7 +628,7 @@ button, summary { cursor: pointer; }
 }
 
 .venue-address { text-wrap: balance; }
-.address-tail { white-space: nowrap; }
+.address-tail { display: inline-block; }
 
 .address-copy {
   display: grid;
@@ -823,7 +822,7 @@ summary::-webkit-details-marker { display: none; }
 .contact-panels { margin-top: 32px; }
 .contact-content { padding: 0 16px 16px; }
 
-.contact-link { display: inline-block; padding-block: 9px; }
+.contact-link { display: inline-flex; min-height: 44px; align-items: center; padding-block: 9px; }
 .account-holder {
   margin-bottom: 10px;
   font-size: 1rem;
@@ -835,8 +834,10 @@ summary::-webkit-details-marker { display: none; }
   font-size: 0.9375rem;
 }
 
+/* With enlarged text the copy button moves below the number instead of out of the row. */
 .account-row {
   display: flex;
+  flex-wrap: wrap;
   min-height: 56px;
   align-items: center;
   justify-content: space-between;
@@ -846,8 +847,10 @@ summary::-webkit-details-marker { display: none; }
   background: var(--blush);
 }
 
+/* Starts from no width, so the row only breaks when the number itself and the button cannot share a line. */
 .account-row p {
-  color: var(--muted);
+  flex: 1 1 0;
+  color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -863,6 +866,7 @@ summary::-webkit-details-marker { display: none; }
 .account-copy {
   display: inline-flex;
   flex: 0 0 auto;
+  margin-left: auto;
   min-width: 44px;
   min-height: 44px;
   align-items: center;
@@ -906,28 +910,35 @@ summary::-webkit-details-marker { display: none; }
 
 .contacts-message + .contacts-message { margin-top: 16px; }
 
-/* Toast: copy and share results, shown briefly at the bottom of the screen. */
+/* Toast: copy and share results, shown briefly at the bottom of the screen. It sits outside the column
+   (a container-query container would hold it on older engines), so it limits its own width. */
 .toast {
   position: fixed;
   z-index: 1000;
   bottom: calc(24px + env(safe-area-inset-bottom));
   left: 50%;
   width: max-content;
-  max-width: calc(100% - 48px);
+  max-width: min(calc(100vw - 32px), 448px);
   padding: 10px 20px;
   border-radius: 999px;
   background: rgb(58 55 58 / 92%);
   color: #fff;
   font-size: 0.875rem;
   line-height: 1.5;
+  text-align: center;
+  -webkit-text-stroke: 0.13px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   opacity: 0;
+  visibility: hidden;
   transform: translate(-50%, 8px);
-  transition: opacity 200ms ease, transform 200ms var(--ease-out);
+  transition: opacity 200ms ease, transform 200ms var(--ease-out), visibility 200ms;
   pointer-events: none;
 }
 
 .toast.is-visible {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
 
@@ -992,7 +1003,7 @@ summary::-webkit-details-marker { display: none; }
   transition:
     opacity 800ms var(--ease-out),
     transform 800ms var(--ease-out);
-  transition-delay: calc(var(--reveal-order, 0) * 90ms);
+  transition-delay: calc(min(var(--reveal-order, 0), 3) * 90ms);
 }
 
 .has-reveal [data-reveal="fade"] { transform: none; }
@@ -1045,4 +1056,16 @@ summary::-webkit-details-marker { display: none; }
   }
 
   .invitation { box-shadow: 0 10px 60px rgb(40 30 30 / 12%); }
+}
+
+/* Print and "save as PDF": everything is shown at once, without the cover's veil or scroll cue. */
+@media print {
+  .has-reveal [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .portrait::before { content: none; }
+  .cover-cue { display: none; }
 }

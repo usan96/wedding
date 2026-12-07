@@ -1,9 +1,12 @@
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+// The same curve as --ease-out in styles.css.
+const EASE_OUT = "cubic-bezier(0.22, 0.61, 0.36, 1)";
 const revealTargets = document.querySelectorAll("[data-reveal]");
 
 if (
   revealTargets.length &&
   "IntersectionObserver" in window &&
-  !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  !reduceMotion.matches
 ) {
   const revealObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -24,7 +27,6 @@ if (
 
 const gallery = document.querySelector(".gallery");
 const galleryDialog = gallery?.querySelector(".gallery-dialog");
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // Thumbnails fade in over their average colour. Only script hides a photo, and only until it loads or fails.
 if (gallery && !reduceMotion.matches) {
@@ -46,7 +48,6 @@ if (typeof galleryDialog?.showModal === "function") {
   const controls = galleryDialog.querySelector(".gallery-controls");
   const canStep = photos.length > 1;
   const settleMs = 200;
-  const settleEase = "cubic-bezier(0.22, 0.61, 0.36, 1)";
   const preloaded = new Map();
   let currentPhoto = 0;
   let opener;
@@ -82,7 +83,7 @@ if (typeof galleryDialog?.showModal === "function") {
   // Moves the photo; with a duration it eases there, without one it follows the finger exactly.
   function place(x, y, opacity, duration = 0) {
     const ms = reduceMotion.matches ? 0 : duration;
-    fullPhoto.style.transition = ms ? `transform ${ms}ms ${settleEase}, opacity ${ms}ms ${settleEase}` : "none";
+    fullPhoto.style.transition = ms ? `transform ${ms}ms ${EASE_OUT}, opacity ${ms}ms ${EASE_OUT}` : "none";
     fullPhoto.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : "";
     fullPhoto.style.opacity = opacity === 1 ? "" : String(opacity);
     return ms;
@@ -173,18 +174,32 @@ if (typeof galleryDialog?.showModal === "function") {
     });
 
     stage.addEventListener("pointerdown", (event) => {
-      if (drag || !event.isPrimary || event.button !== 0 || zoomed()) return;
+      // The same pointer pressing again means its last press ended out of reach; that press is dropped.
+      if ((drag && drag.id !== event.pointerId) || !event.isPrimary || event.button !== 0 || zoomed()) return;
       finishMotion();
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, axis: "" };
-      stage.setPointerCapture(event.pointerId);
     });
 
-    stage.addEventListener("pointermove", (event) => {
+    // Moves and releases are heard on the whole dialog, so a press that slips off the stage before it
+    // becomes a drag still ends cleanly.
+    galleryDialog.addEventListener("pointermove", (event) => {
       if (event.pointerId !== drag?.id) return;
+      // A mouse whose button is no longer down was released where the dialog could not hear it.
+      if (!(event.buttons & 1)) {
+        release(event);
+        return;
+      }
       drag.dx = event.clientX - drag.x;
       drag.dy = event.clientY - drag.y;
       if (!drag.axis) {
         if (Math.hypot(drag.dx, drag.dy) < 8) return;
+        // Only a real drag takes the pointer, so a click keeps its own target (the photo, a button).
+        try {
+          stage.setPointerCapture(event.pointerId);
+        } catch {
+          drag = undefined;
+          return;
+        }
         drag.axis = Math.abs(drag.dx) > Math.abs(drag.dy) ? "x" : "y";
       }
       if (drag.axis === "x") place(drag.dx, 0, 1);
@@ -194,8 +209,12 @@ if (typeof galleryDialog?.showModal === "function") {
       }
     });
 
-    const release = (event) => {
+    // Runs once per press: the first of pointerup, pointercancel or lostpointercapture clears `drag`,
+    // so the capture release that follows a pointerup finds nothing left to apply.
+    function release(event) {
       if (event.pointerId !== drag?.id) return;
+      // Taking the pointer from the photo (a touch's implicit capture) is not the stage losing it.
+      if (event.type === "lostpointercapture" && event.target !== stage) return;
       // The release point is the final word on how far the photo travelled.
       const dx = event.type === "pointerup" ? event.clientX - drag.x : drag.dx;
       const dy = event.type === "pointerup" ? event.clientY - drag.y : drag.dy;
@@ -217,10 +236,10 @@ if (typeof galleryDialog?.showModal === "function") {
       } else {
         place(0, 0, 1, settleMs);
       }
-    };
-    stage.addEventListener("pointerup", release);
-    stage.addEventListener("pointercancel", release);
-    stage.addEventListener("lostpointercapture", release);
+    }
+    galleryDialog.addEventListener("pointerup", release);
+    galleryDialog.addEventListener("pointercancel", release);
+    galleryDialog.addEventListener("lostpointercapture", release);
   }
 
   galleryDialog.querySelector(".gallery-close").addEventListener("click", () => galleryDialog.close());
@@ -230,16 +249,25 @@ if (typeof galleryDialog?.showModal === "function") {
     place(0, 0, 1);
     opener?.focus({ preventScroll: true });
   });
-  // The dialog fills the screen, so its empty space around the photo acts as the backdrop.
+  // The dialog fills the screen, so its empty space acts as the backdrop: the dialog itself, the safe-area
+  // margins and the stage beside a loaded photo. While the photo is loading or missing, the stage is where
+  // it will be, not empty space. The photo, the bar and the controls strip are never empty space.
+  const content = galleryDialog.querySelector(".gallery-dialog-content");
+  const isEmptySpace = (target) =>
+    target === galleryDialog || target === content || (target === stage && !fullPhoto.hidden);
+  let pressTarget;
+  galleryDialog.addEventListener("pointerdown", (event) => {
+    pressTarget = event.target;
+  }, true);
   galleryDialog.addEventListener("click", (event) => {
+    const pressed = pressTarget;
+    pressTarget = undefined;
     if (suppressClick) {
       suppressClick = false;
       return;
     }
-    if (event.target === fullPhoto || event.target.closest("button")) return;
-    // While the photo is loading or missing, the stage is where it will be, not empty space.
-    if (fullPhoto.hidden && stage.contains(event.target)) return;
-    galleryDialog.close();
+    // A press that began on the photo or a button and slid off it is a near miss, not a backdrop click.
+    if (isEmptySpace(event.target) && (!pressed || isEmptySpace(pressed))) galleryDialog.close();
   });
   galleryDialog.addEventListener("keydown", (event) => {
     if (!canStep || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -299,23 +327,20 @@ if (countdown) {
 const toast = document.querySelector(".toast");
 let toastTimer;
 
-// One shared message at the bottom of the screen. It is shown before its text is set so that
-// screen readers announce the new text of the live region.
+// One shared message at the bottom of the screen. The live region is always rendered (only faded out),
+// so its faded-out state is the fade-in's starting point; the text is cleared first so that screen
+// readers announce it again even when the same message repeats.
 function showToast(message) {
   if (!toast) return;
   window.clearTimeout(toastTimer);
   toast.textContent = "";
-  toast.hidden = false;
   window.requestAnimationFrame(() => {
     toast.textContent = message;
-    // Flush the hidden-to-shown style change so the fade-in transition has a starting point.
-    void toast.offsetWidth;
     toast.classList.add("is-visible");
   });
   toastTimer = window.setTimeout(() => {
     toast.classList.remove("is-visible");
     toastTimer = window.setTimeout(() => {
-      toast.hidden = true;
       toast.textContent = "";
     }, 200);
   }, 2000);
@@ -365,14 +390,12 @@ for (const button of document.querySelectorAll(".account-copy")) {
 }
 
 // Panels keep native <details> behaviour; with motion allowed their height follows the toggle.
-const panelMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-
 for (const panel of document.querySelectorAll(".transport-details, .contact-card")) {
   const summary = panel.querySelector(":scope > summary");
   let animation;
 
   summary?.addEventListener("click", (event) => {
-    if (panelMotion.matches || typeof panel.animate !== "function") return;
+    if (reduceMotion.matches || typeof panel.animate !== "function") return;
     event.preventDefault();
     const start = panel.getBoundingClientRect().height;
     const opening = !panel.open || panel.classList.contains("is-closing");
@@ -385,7 +408,7 @@ for (const panel of document.querySelectorAll(".transport-details, .contact-card
     panel.style.overflow = "hidden";
     const current = panel.animate(
       { height: [`${start}px`, `${end}px`] },
-      { duration: 260, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
+      { duration: 260, easing: EASE_OUT },
     );
     animation = current;
     current.addEventListener("finish", () => {
