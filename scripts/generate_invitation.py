@@ -33,7 +33,12 @@ REQUIRED_TEXT_FIELDS = ("groom_name", "bride_name", "venue_name", "venue_address
 OPTIONAL_TEXT_FIELDS = (
     "venue_hall", "venue_floor", "cover_photo_alt", "share_title", "share_description",
     "groom_father_name", "groom_mother_name", "bride_father_name", "bride_mother_name",
-    "subway", "car", "bus", "parking", "shuttle", "groom_phone", "bride_phone",
+    "subway", "car", "bus", "parking", "shuttle",
+)
+# Accept older input files without publishing their phone numbers.
+LEGACY_PHONE_FIELDS = (
+    "groom_phone", "bride_phone",
+    "groom_father_phone", "groom_mother_phone", "bride_father_phone", "bride_mother_phone",
 )
 EXAMPLE_TEXT = {
     "groom_name": "예시 신랑",
@@ -43,10 +48,14 @@ EXAMPLE_TEXT = {
     "venue_hall": "예시 홀",
     "cover_photo_alt": "웨딩 사진",
 }
+ACCOUNT_INPUT_FIELDS = (
+    "groom_account", "bride_account",
+    "groom_father_account", "groom_mother_account", "bride_father_account", "bride_mother_account",
+)
 INPUT_FIELDS = {
-    *REQUIRED_TEXT_FIELDS, *OPTIONAL_TEXT_FIELDS,
+    *REQUIRED_TEXT_FIELDS, *OPTIONAL_TEXT_FIELDS, *ACCOUNT_INPUT_FIELDS, *LEGACY_PHONE_FIELDS,
     "status", "date", "time", "directions", "directions_url", "cover_photo", "gallery_photos",
-    "background_color", "groom_account", "bride_account", "shuttle_photo", "gallery_order",
+    "background_color", "shuttle_photo", "gallery_order",
     "cover_title_font", "cover_title_scale", "cover_title_bold",
 }
 ACCOUNT_FIELDS = ("bank", "number", "holder")
@@ -120,8 +129,6 @@ class Invitation:
     bus: str = ""
     parking: str = ""
     shuttle: str = ""
-    groom_phone: str = ""
-    bride_phone: str = ""
     groom_account: Account | None = None
     bride_account: Account | None = None
     shuttle_photo: Path | None = None
@@ -130,6 +137,10 @@ class Invitation:
     cover_title_bold: bool = False
     share_title: str = ""
     share_description: str = ""
+    groom_father_account: Account | None = None
+    groom_mother_account: Account | None = None
+    bride_father_account: Account | None = None
+    bride_mother_account: Account | None = None
 
 
 class JsonObject(dict):
@@ -501,6 +512,7 @@ def load_invitation():
         raise InputError("status — draft 또는 confirmed를 입력해 주세요.")
     required = {field: text_field(values, field) for field in REQUIRED_TEXT_FIELDS}
     optional = {field: text_field(values, field, optional=True) for field in OPTIONAL_TEXT_FIELDS}
+    accounts = {field: load_account(values, field) for field in ACCOUNT_INPUT_FIELDS}
     background_color = text_field(values, "background_color", optional=True).strip() or DEFAULT_BACKGROUND_COLOR
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", background_color):
         raise InputError("background_color — #f8f6f0처럼 # 뒤에 6자리 색상 코드를 입력해 주세요.")
@@ -530,12 +542,11 @@ def load_invitation():
         status=status,
         **required,
         **optional,
+        **accounts,
         background_color=background_color,
         cover_title_font=cover_title_font,
         cover_title_scale=cover_title_scale,
         cover_title_bold=cover_title_bold,
-        groom_account=load_account(values, "groom_account"),
-        bride_account=load_account(values, "bride_account"),
         date=parse_date(text_field(values, "date")),
         time=parse_time(text_field(values, "time")),
         directions_url=directions_url,
@@ -724,52 +735,45 @@ def render_transport(invitation, shuttle_photo_path):
     return '      <div class="transport">\n' + "".join(entries) + '      </div>\n'
 
 
+def render_account_entry(account, label, copy_label):
+    return (
+        '            <div class="contact-entry">\n'
+        f'              <p class="account-holder"><span>{label}</span> {escape(account.holder)}</p>\n'
+        '              <div class="account-row">\n'
+        f'                <p>{escape(account.bank)} <span class="account-number">{escape(account.number)}</span></p>\n'
+        f'                <button type="button" class="account-copy" aria-label="{copy_label} 계좌번호 복사" hidden>'
+        '<span class="account-copy-icon" aria-hidden="true"></span></button>\n'
+        '              </div>\n'
+        '              <p class="account-status" role="status"></p>\n'
+        '            </div>\n'
+    )
+
+
 def render_contacts(invitation):
     panels = []
-    for field, account, label in (
-        ("groom_phone", invitation.groom_account, "신랑"),
-        ("bride_phone", invitation.bride_account, "신부"),
-    ):
-        display_number = getattr(invitation, field).strip()
-        if not display_number and account is None:
-            continue
-        panels.append(
-            '        <details class="contact-card">\n'
-            f'          <summary>{label} 측</summary>\n'
-            '          <div class="contact-content">\n'
-        )
-        if display_number:
-            dial_number = re.sub(r"[ ().-]", "", display_number)
-            if not re.fullmatch(r"\+?[0-9]{7,15}", dial_number):
-                raise InputError(f"{field} — 010-0000-0000과 같은 형식으로 전화번호를 입력해 주세요.")
+    for side, side_label in (("groom", "신랑"), ("bride", "신부")):
+        entries = []
+        for suffix, label in (("", side_label), ("_father", "아버지"), ("_mother", "어머니")):
+            account = getattr(invitation, f"{side}{suffix}_account")
+            if account is not None:
+                copy_label = f"{side_label} 측 {label}" if suffix else f"{side_label} 측"
+                entries.append(render_account_entry(account, label, copy_label))
+        if entries:
             panels.append(
-                f'            <a class="contact-link" href="tel:{dial_number}">'
-                f'{escape(display_number)}</a>\n'
+                '        <details class="contact-card">\n'
+                f'          <summary>{side_label} 측</summary>\n'
+                '          <div class="contact-content">\n'
+                + "".join(entries)
+                + '          </div>\n        </details>\n'
             )
-        if account is not None:
-            panels.append(
-                f'            <p class="account-holder"><span>{label}</span> {escape(account.holder)}</p>\n'
-                '            <div class="account-row">\n'
-                f'              <p>{escape(account.bank)} <span class="account-number">{escape(account.number)}</span></p>\n'
-                f'              <button type="button" class="account-copy" aria-label="{label} 측 계좌번호 복사" hidden>'
-                '<span class="account-copy-icon" aria-hidden="true"></span></button>\n'
-                '            </div>\n'
-                '            <p class="account-status" role="status"></p>\n'
-            )
-        panels.append('          </div>\n        </details>\n')
     if not panels:
         return ""
-    account_message = ""
-    if invitation.groom_account or invitation.bride_account:
-        account_message = (
-            '      <p class="contacts-message">멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>'
-            '계좌번호를 안내드립니다.</p>\n'
-        )
     return (
         '    <section class="section contacts" aria-labelledby="contacts-title">\n'
         '      <h2 id="contacts-title">마음 전하실 곳</h2>\n'
-        + account_message
-        + '      <p class="contacts-message">소중한 축하를 보내주셔서 감사드리며,<br>'
+        '      <p class="contacts-message">멀리서도 축하의 마음을<br>전하고 싶으신 분들을 위해<br>'
+        '계좌번호를 안내드립니다.</p>\n'
+        '      <p class="contacts-message">소중한 축하를 보내주셔서 감사드리며,<br>'
         '따뜻한 마음에 깊이 감사드립니다.</p>\n'
         '      <div class="contact-panels">\n'
         + "".join(panels)

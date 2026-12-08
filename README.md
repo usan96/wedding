@@ -14,7 +14,6 @@
 | `groom_name`, `bride_name` | `"예시 신랑"`, `"예시 신부"` |
 | `groom_father_name`, `groom_mother_name` | 신랑 아버지와 어머니 성함 |
 | `bride_father_name`, `bride_mother_name` | 신부 아버지와 어머니 성함 |
-| `groom_phone`, `bride_phone` | 청첩장 하단의 신랑 측·신부 측 전화번호. 예시 형식 `"010-0000-0000"` |
 | `groom_account`, `bride_account` | 신랑 측·신부 측 계좌 정보. 각 항목의 `bank`에 은행명, `number`에 계좌번호, `holder`에 예금주를 입력합니다. 계좌번호는 앞자리 0을 유지하도록 큰따옴표로 감쌉니다. |
 | `date`, `time` | 예식장 현지 날짜와 24시간제 시작 시각 `"2027-03-13"`, `"14:30"` |
 | `venue_name`, `venue_address` | `"예시 웨딩홀"`, `"예시 주소"` |
@@ -27,7 +26,18 @@
 | `shuttle_photo` | 선택 항목. `"assets/shuttle-stop.jpg"`처럼 탑승지 사진의 상대 경로를 입력하면 셔틀 안내 아래에서 눌러 볼 수 있습니다. |
 | `cover_photo_alt` | 선택 항목 `"예식장 정원에서 촬영한 웨딩 사진"` |
 
-부모님 성함, 연락처, 계좌 정보, 주차·셔틀 안내는 공개할 내용만 입력하세요. 빈 항목은 화면에 표시되지 않습니다.
+부모님 성함, 계좌 정보, 주차·셔틀 안내는 공개할 내용만 입력하세요. 빈 항목은 화면에 표시되지 않습니다.
+
+## 부모님 계좌 추가
+
+| 구분 | 계좌 |
+| --- | --- |
+| 신랑 아버지 | `groom_father_account` |
+| 신랑 어머니 | `groom_mother_account` |
+| 신부 아버지 | `bride_father_account` |
+| 신부 어머니 | `bride_mother_account` |
+
+`invitation.json`에 공개할 계좌를 입력하고 청첩장을 다시 생성합니다. 계좌는 `bank`(은행명), `number`(계좌번호 문자열), `holder`(예금주)를 모두 담은 객체로 입력합니다. 생성한 청첩장의 ‘마음 전하실 곳’에서 신랑 측 또는 신부 측을 열면 계좌번호를 복사할 수 있습니다.
 
 ## 갤러리에 사진 추가
 

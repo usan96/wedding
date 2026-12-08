@@ -132,9 +132,9 @@ if (copyAddress) {
 }
 
 for (const button of document.querySelectorAll(".account-copy")) {
-  const card = button.closest(".contact-card");
-  const number = card.querySelector(".account-number");
-  const status = card.querySelector(".account-status");
+  const entry = button.closest(".contact-entry");
+  const number = entry.querySelector(".account-number");
+  const status = entry.querySelector(".account-status");
   button.hidden = false;
   button.addEventListener("click", async () => {
     try {

@@ -556,8 +556,12 @@ summary::-webkit-details-marker { display: none; }
 .contacts { padding-top: 125px; }
 .contact-panels { margin-top: 24px; }
 .contact-content { padding: 0 16px 15px; }
+.contact-entry + .contact-entry {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
 
-.contact-link { display: inline-block; padding-block: 9px; }
 .account-holder {
   margin-bottom: 9px;
   font-size: 1.0625rem;

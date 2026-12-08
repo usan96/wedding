@@ -13,7 +13,17 @@
     "holder": "김병남"
   },
   "groom_father_name": "김상범",
+  "groom_father_account": {
+    "bank": "농협은행",
+    "number": "96102137702",
+    "holder": "김상범"
+  },
   "groom_mother_name": "양인자",
+  "groom_mother_account": {
+    "bank": "농협은행",
+    "number": "3022697562751",
+    "holder": "양인자"
+  },
   "bride_name": "김민아",
   "bride_account": {
     "bank": "카카오뱅크",
@@ -21,7 +31,17 @@
     "holder": "김민아"
   },
   "bride_father_name": "김성기",
+  "bride_father_account": {
+    "bank": "하나은행",
+    "number": "66291025932507",
+    "holder": "김성기"
+  },
   "bride_mother_name": "이수경",
+  "bride_mother_account": {
+    "bank": "신한은행",
+    "number": "60504589776",
+    "holder": "이수경"
+  },
   "date": "2027-03-27",
   "time": "14:30",
   "venue_name": "W스퀘어컨벤션",
